@@ -19,15 +19,16 @@
 # A process that starts and ends between two polls is not seen; its parent's work still is.
 # With none of the three for STALL_MIN minutes (default 20), the step has stalled: it prints a
 # hang record (what was running, how long, when the last line came, the last lines and the
-# process tree), kills the command's process tree and exits 124. Interrupted (Ctrl+C or SIGINT), it stops
-# the command if that is still running, with its process tree, and exits 130: PowerShell's own stop would
-# exit 0, and the step would read green for a command that never finished. (One that comes while PowerShell
-# itself is still starting can end it with 0, the command never started, before this script can act.)
-# Run it as a pwsh process of its own (-File), as every step does: in a caller's process it
-# sets that process's exit code too. Otherwise it exits with the command's own exit code. After the
+# process tree), kills the command's process tree and exits 124. Otherwise it exits with the command's own exit code. After the
 # command exits, a process it left holding its output open with nothing new for STALL_DRAIN_S
-# seconds (default 30) is named and killed. Either way it reports how long the step took and how
-# CPU and I/O its processes used, and what the runner received, as a notice. For this script's
+# seconds (default 30) is named and killed. Either way it reports how long the step took and how much
+# CPU and I/O its processes used, and what the runner received, as a notice.
+# Interrupted (Ctrl+C or SIGINT), it stops the command if that is still running, with its process
+# tree, and exits 130 with no notice: PowerShell's own stop would exit 0, and the step would read
+# green for a command that never finished. (An interrupt while PowerShell itself is still starting
+# can end it with 0, the command never started, before this script can act.) Run it as a pwsh
+# process of its own (-File), as every step does: in a caller's process it sets that process's exit
+# code too. For this script's
 # own tests, STALL_S overrides STALL_MIN in seconds and STALL_POLL_S sets the poll interval.
 # $own is this script's own exit code, unset until it has one. Each exit sets it, gives it to the host
 # and only then exits. An interrupt can replace the exit itself, but not the code: the outermost
