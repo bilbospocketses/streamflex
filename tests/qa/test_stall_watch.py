@@ -15,15 +15,25 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "stall-watch.ps1"
+WATCH = ["pwsh", "-NoProfile", "-File", str(SCRIPT), "Test"]
 
 
 class ExitCode(unittest.TestCase):
     def start(self, shell):
         """The watcher running `sh -c SHELL`, which must first print "ready <its pid>"; returns the watcher and a
         descriptor of the command's process, which polls readable once that process has ended."""
-        watcher = subprocess.Popen(["pwsh", "-NoProfile", "-File", str(SCRIPT), "Test", "sh", "-c", shell],
-                                   stdout=subprocess.PIPE, text=True)
-        self.addCleanup(watcher.stdout.close)
+        watcher = subprocess.Popen([*WATCH, "sh", "-c", shell], stdout=subprocess.PIPE, text=True,
+                                   start_new_session=True)
+
+        def stop_survivors():
+            try:
+                os.killpg(watcher.pid, signal.SIGKILL)  # the watcher's own group: it and its command
+            except ProcessLookupError:
+                pass
+            watcher.wait()
+            watcher.stdout.close()
+
+        self.addCleanup(stop_survivors)
         line = watcher.stdout.readline().split()
         self.assertEqual(line[:1], ["ready"], line)
         command = os.pidfd_open(int(line[1]))
@@ -31,10 +41,11 @@ class ExitCode(unittest.TestCase):
         return watcher, command
 
     def test_an_uninterrupted_watcher_ends_with_its_own_code(self):
-        for command, code in ((["sh", "-c", "exit 0"], 0), (["sh", "-c", "exit 7"], 7), ([], 2),
-                              (["no-such-program-for-stall-watch"], 127)):
-            with self.subTest(command=command):
-                run = subprocess.run(["pwsh", "-NoProfile", "-File", str(SCRIPT), "Test", *command],
+        for command, setting, code in ((["sh", "-c", "exit 0"], {}, 0), (["sh", "-c", "exit 7"], {}, 7), ([], {}, 2),
+                                       (["no-such-program-for-stall-watch"], {}, 127),
+                                       (["sh", "-c", "exit 0"], {"STALL_S": "not-a-number"}, 1)):
+            with self.subTest(command=command, setting=setting):
+                run = subprocess.run([*WATCH, *command], env={**os.environ, **setting},
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 self.assertEqual(run.returncode, code, run.stderr)
 
@@ -45,22 +56,18 @@ class ExitCode(unittest.TestCase):
         code = [line for line in lines if line and not line.startswith("#")]
         exits = [i for i, line in enumerate(code) if line.startswith("exit")]
         self.assertEqual([code[i - 2:i + 1] for i in exits],
-                         [[f"$own = {own}", "$Host.SetShouldExit($own)", "exit $own"] for own in ("2", "127", "124", "$code")])
+                         [[f"$own = {own}", "$Host.SetShouldExit($own)", "exit $own"]
+                          for own in ("2", "127", "124", "$code")])
         self.assertEqual(code[:2], ["$own = $null", "try {"])
+        self.assertEqual(sum(line.startswith("$own =") for line in code), 5)
         last = len(code) - 1 - code[::-1].index("} finally {")
         self.assertEqual(code[last + 1], "$Host.SetShouldExit($own ?? 130)")
 
     def test_an_interrupted_watcher_fails_the_step_and_stops_its_command(self):
         watcher, command = self.start('echo "ready $$"; exec sleep 3600')
-
-        def stop_a_survivor():
-            if not select.select([command], [], [], 0)[0]:
-                signal.pidfd_send_signal(command, signal.SIGKILL)
-
-        self.addCleanup(stop_a_survivor)
         watcher.send_signal(signal.SIGINT)  # to the watcher alone, never to its command
         self.assertEqual(watcher.wait(), 130)
-        select.select([command], [], [])
+        self.assertTrue(select.select([command], [], [], 0)[0], "the command outlived its watcher")
 
 
 if __name__ == "__main__":

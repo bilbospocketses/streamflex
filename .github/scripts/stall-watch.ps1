@@ -19,8 +19,9 @@
 # A process that starts and ends between two polls is not seen; its parent's work still is.
 # With none of the three for STALL_MIN minutes (default 20), the step has stalled: it prints a
 # hang record (what was running, how long, when the last line came, the last lines and the
-# process tree), kills the command's process tree and exits 124. Interrupted (Ctrl+C or SIGINT), it kills the tree and
-# exits 130: PowerShell's own stop would exit 0, and the step would read green for a command that never
+# process tree), kills the command's process tree and exits 124. Interrupted (Ctrl+C or SIGINT), it stops
+# the command if that is still running, with its process tree, and exits 130: PowerShell's own stop would
+# exit 0, and the step would read green for a command that never
 # finished. Run it as a pwsh process of its own (-File), as every step does: in a caller's process it
 # sets that process's exit code too. Otherwise it exits with the command's own exit code. After the
 # command exits, a process it left holding its output open with nothing new for STALL_DRAIN_S
@@ -244,8 +245,8 @@ $Host.SetShouldExit($own)
 exit $own
 } finally {
     $Host.SetShouldExit($own ?? 130)
-    # Interrupted, or ended by an error of its own: the command must not run on unwatched
-    if ($proc -and -not $proc.HasExited) {
-        try { $proc.Kill($true) } catch { Write-Line "(the command could not be stopped: $($_.Exception.Message))" }
+    # Interrupted, or ended by an error of its own (no code): the command must not run on unwatched
+    if ($null -eq $own -and $proc -and -not $proc.HasExited) {
+        try { $proc.Kill($true); $proc.WaitForExit() } catch { Write-Line "(the command could not be stopped: $($_.Exception.Message))" }
     }
 }
