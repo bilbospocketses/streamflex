@@ -25,7 +25,7 @@ class ExitCode(unittest.TestCase):
         # stall-watch.sh, which runs this in CI, starts its command in the background, where bash has it ignore
         # SIGINT; the watcher would inherit that and never see the test's. One this process handles is not inherited
         self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
-        watcher =subprocess.Popen([*WATCH, "sh", "-c", shell], stdout=subprocess.PIPE, text=True,
+        watcher = subprocess.Popen([*WATCH, "sh", "-c", shell], stdout=subprocess.PIPE, text=True,
                                    start_new_session=True)
 
         def stop_survivors():
