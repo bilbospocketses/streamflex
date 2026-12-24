@@ -24,7 +24,7 @@
 # seconds (default 30) is named and killed. Either way it reports how long the step took and how much
 # CPU and I/O its processes used, and what the runner received, as a notice.
 # Interrupted (Ctrl+C or SIGINT), it stops the command if that is still running, with its process
-# tree, and exits 130 with no notice: PowerShell's own stop would exit 0, and the step would read
+# tree, and exits 130: PowerShell's own stop would exit 0, and the step would read
 # green for a command that never finished. (An interrupt while PowerShell itself is still starting
 # can end it with 0, the command never started, before this script can act.) Run it as a pwsh
 # process of its own (-File), as every step does: in a caller's process it sets that process's exit
