@@ -22,7 +22,10 @@ class ExitCode(unittest.TestCase):
     def start(self, shell):
         """The watcher running `sh -c SHELL`, which must first print "ready <its pid>"; returns the watcher and a
         descriptor of the command's process, which polls readable once that process has ended."""
-        watcher = subprocess.Popen([*WATCH, "sh", "-c", shell], stdout=subprocess.PIPE, text=True,
+        # stall-watch.sh, which runs this in CI, starts its command in the background, where bash has it ignore
+        # SIGINT; the watcher would inherit that and never see the test's. One this process handles is not inherited
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
+        watcher =subprocess.Popen([*WATCH, "sh", "-c", shell], stdout=subprocess.PIPE, text=True,
                                    start_new_session=True)
 
         def stop_survivors():
