@@ -19,11 +19,20 @@
 # A process that starts and ends between two polls is not seen; its parent's work still is.
 # With none of the three for STALL_MIN minutes (default 20), the step has stalled: it prints a
 # hang record (what was running, how long, when the last line came, the last lines and the
-# process tree), kills the command's process tree and exits 124. Otherwise it exits with the command's own exit code. After the
+# process tree), kills the command's process tree and exits 124. Interrupted (Ctrl+C or SIGINT), it kills the tree and
+# exits 130: PowerShell's own stop would exit 0, and the step would read green for a command that never
+# finished. Run it as a pwsh process of its own (-File), as every step does: in a caller's process it
+# sets that process's exit code too. Otherwise it exits with the command's own exit code. After the
 # command exits, a process it left holding its output open with nothing new for STALL_DRAIN_S
 # seconds (default 30) is named and killed. Either way it reports how long the step took and how
 # CPU and I/O its processes used, and what the runner received, as a notice. For this script's
 # own tests, STALL_S overrides STALL_MIN in seconds and STALL_POLL_S sets the poll interval.
+# $own is this script's own exit code, unset until it has one. Each exit sets it, gives it to the host
+# and only then exits. An interrupt can replace the exit itself, but not the code: the outermost
+# finally sets it again, or 130 when there was none yet. (An error's own exit 1 wins over both.) The
+# try is not indented
+$own = $null
+try {
 $ErrorActionPreference = 'Stop'
 
 $Name = if ($args.Count -gt 0) { "$($args[0])" } else { 'step' }
@@ -31,7 +40,9 @@ $Command = @($args | Select-Object -Skip 1 | ForEach-Object { "$_" })
 if ($Command.Count -gt 0 -and $Command[0] -eq '--') { $Command = @($Command | Select-Object -Skip 1) }
 if ($Command.Count -eq 0) {
     [Console]::Error.WriteLine('stall-watch.ps1: no command given')
-    exit 2
+    $own = 2
+    $Host.SetShouldExit($own)
+    exit $own
 }
 
 $stallS = if ($env:STALL_S) { [double]$env:STALL_S } else { 60 * [double]($env:STALL_MIN ?? 20) }
@@ -79,7 +90,9 @@ function Show-Tree([int]$root) {
 $exe = (Get-Command $Command[0] -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $exe) {
     [Console]::Error.WriteLine("stall-watch.ps1: $($Command[0]) is not a program on PATH")
-    exit 127
+    $own = 127
+    $Host.SetShouldExit($own)
+    exit $own
 }
 $psi = [System.Diagnostics.ProcessStartInfo]::new($exe)
 foreach ($a in @($Command | Select-Object -Skip 1)) { $psi.ArgumentList.Add($a) }
@@ -220,8 +233,19 @@ $used = "its processes used $(Format-Activity $cpuTotal $ioTotal); the runner re
 if ($probeFailed) { $used += '; the process list could not always be read, and those polls counted as progress' }
 if ($stalled) {
     Write-Line "::notice title=$Name duration::$Name stalled and was stopped after $took; $used"
-    exit 124
+    $own = 124
+    $Host.SetShouldExit($own)
+    exit $own
 }
 $code = $proc.ExitCode
 Write-Line "::notice title=$Name duration::$Name took $took (exit $code); $used"
-exit $code
+$own = $code
+$Host.SetShouldExit($own)
+exit $own
+} finally {
+    $Host.SetShouldExit($own ?? 130)
+    # Interrupted, or ended by an error of its own: the command must not run on unwatched
+    if ($proc -and -not $proc.HasExited) {
+        try { $proc.Kill($true) } catch { Write-Line "(the command could not be stopped: $($_.Exception.Message))" }
+    }
+}
