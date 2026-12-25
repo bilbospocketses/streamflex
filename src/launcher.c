@@ -2527,8 +2527,9 @@ void draw_scene(bool preview)
 }
 
 #ifdef STREAMFLEX_TEST_HOOKS
-// A function only the headless harness builds: with STREAMFLEX_TEST_FRAME_REPORT_MS set, it counts
-// the frames shown, and those present_frame() paced, and logs both once that long has passed
+// A function only the headless harness builds: with STREAMFLEX_TEST_FRAME_REPORT_MS set, or
+// STREAMFLEX_TEST_FRAME_REPORT_PACED, it counts the frames shown, and those present_frame() paced, and
+// logs both once that long has passed, or once that many frames were paced
 static void test_frame_report(bool paced)
 {
     static Uint32 start = 0;
@@ -2536,7 +2537,8 @@ static void test_frame_report(bool paced)
     static Uint32 paced_frames = 0;
     static bool reported = false;
     const char *span = getenv("STREAMFLEX_TEST_FRAME_REPORT_MS");
-    if (span == NULL || reported)
+    const char *count = getenv("STREAMFLEX_TEST_FRAME_REPORT_PACED");
+    if ((span == NULL && count == NULL) || reported)
         return;
     Uint32 now = ticks_ms();
     if (frames == 0)
@@ -2544,7 +2546,7 @@ static void test_frame_report(bool paced)
     frames++;
     if (paced)
         paced_frames++;
-    if (now - start >= (Uint32) atoi(span)) {
+    if (count != NULL ? paced_frames >= (Uint32) atoi(count) : now - start >= (Uint32) atoi(span)) {
         reported = true;
         log_debug("Test hook: %u frames in %u ms, %u of them paced", frames, now - start, paced_frames);
     }

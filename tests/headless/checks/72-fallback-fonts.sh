@@ -69,25 +69,38 @@ sed 's/^/      /' "$out/f72-empty.box" 2> /dev/null
 # On the image's own fonts: which color emoji font it has is detected, not named by distribution.
 # Debian's is a CBDT bitmap font, skipped as one that cannot be scaled; Fedora's is a COLRv1 font,
 # skipped as drawing nothing at SDL_ttf 3.2.2. 😀 then falls back to DejaVu Sans, in monochrome, and 中
-# to Noto Sans CJK: Debian's Regular collection, face 0, and Fedora's variable one at its Regular named
-# instance, 4.
+# to Noto Sans CJK at its Regular weight: Debian's Regular collection, and Fedora's variable one at its
+# Regular named instance, 4. Which of the collection's faces comes first is fontconfig's to say: with no
+# CJK language asked for, 2.17 ranks them level, so face 0 (JP) comes first, and 2.18 prefers Noto Sans
+# CJK KR, face 1 (its 65-nonlatin.conf, 69- on Fedora). So the face is read from the image's own fc-match,
+# in the untrimmed order fontcand.c walks, without the variable font's own pattern.
+f72_face() {   # FILE; prints its first face, that face's named instance (0: none) and its style
+    setpriv --reuid=tester --regid=tester --init-groups -- env HOME="$TESTER_HOME" \
+        fc-match -a -f '%{file}|%{index}|%{variable}|%{style[0]}\n' 'sans-serif:style=Regular' \
+        | awk -F'|' -v file="$1" '$1 == file && $3 != "True" && !n++ { print $2 % 65536, int($2 / 65536), $4 }'
+}
 run_quick f72-real
 log=$out/f72-real.log
 cbdt=/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf
 colr=/usr/share/fonts/google-noto-color-emoji-fonts/Noto-COLRv1.ttf
 cjk=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
 cjkvf=/usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc
-skip='' han=''
+skip='' han='' noto='' regular='' face='' instance='' style=''
 if [ -f "$cbdt" ]; then skip="Fonts: skipped $cbdt: a bitmap font cannot be scaled to the text"
 elif [ -f "$colr" ]; then skip="Fonts: skipped $colr: it draws nothing for U+1F579"; fi
-if [ -f "$cjk" ]; then han="Fonts: the 36 pt titles fall back to $cjk (face 0), first for U+4E2D"
-elif [ -f "$cjkvf" ]; then han="Fonts: the 36 pt titles fall back to $cjkvf (face 0, named instance 4), first for U+4E2D"; fi
+if [ -f "$cjk" ]; then noto=$cjk regular=0
+elif [ -f "$cjkvf" ]; then noto=$cjkvf regular=4; fi
+[ -z "$noto" ] || read -r face instance style <<< "$(f72_face "$noto")"
+if [ "$style" = Regular ] && [ "$instance" = "$regular" ]; then
+    [ "$instance" = 0 ] || face="$face, named instance $instance"
+    han="Fonts: the 36 pt titles fall back to $noto (face $face), first for U+4E2D"
+fi
 emoji=$(grep -m1 -E '^Fonts: the 36 pt titles fall back to [^ ]*/DejaVuSans\.ttf \(face 0\), first for U\+1F600$' "$log")
 ok=1
 [ -n "$skip" ] && [ -n "$han" ] && [ -n "$emoji" ] && [ "$(grep -cxF "$skip" "$log")" = 1 ] \
     && precedes "$log" "$skip" "$emoji" && grep -qxF "$han" "$log" && ran_clean f72-real && ok=0
 result "fallback fonts: on the image's fonts the color emoji font is skipped, 😀 falls back to DejaVu Sans and 中 to Noto Sans CJK (exit $(cat "$out/f72-real.code"))" $ok
-echo "      expected: ${skip:-no color emoji font found}; ${han:-no Noto Sans CJK found}"
+echo "      expected: ${skip:-no color emoji font found}; ${han:-no Regular Noto Sans CJK face found}"
 grep '^Fonts:' "$log" | sed 's/^/      /'
 
 # Shrink mode over box glyphs: each title keeps one scratch set, opened at its smaller size with its

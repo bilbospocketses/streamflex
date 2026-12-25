@@ -92,7 +92,10 @@ grep -E '^(Settings: \[General\] (VSync|FPSLimit)|Frame timing:)' "$log" | sed '
 # The premise is a check of its own, read from the test hook's measure of the run that found it: its
 # mean gap between half and three quarters of the display's frame (80-120 fps at 60 Hz). A run outside
 # the band fails it, with the gaps.
-STREAMFLEX_TEST_FRAME_PERIOD_US=10400 STREAMFLEX_TEST_FRAME_REPORT_MS=4000 CFG=$FX/f55-frame.ini UNTIL=' of them paced' \
+# The run ends on its event, 120 paced frames, not after a set time: a machine that holds up one frame in
+# every 60 makes the watch start again each time, and 4 s once went by without 60 early presents in a row
+# (CI run 44867064297). A watch that never finds it leaves the wait for the report to end as HUNG.
+STREAMFLEX_TEST_FRAME_PERIOD_US=10400 STREAMFLEX_TEST_FRAME_REPORT_PACED=120 CFG=$FX/f55-frame.ini UNTIL=' of them paced' \
     run_keys f42-fullsize
 log=$out/f42-fullsize.log
 report=$(grep -o 'Test hook: [0-9]* frames in [0-9]* ms, [0-9]* of them paced' "$log" | head -1)

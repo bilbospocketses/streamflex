@@ -2,8 +2,9 @@
 # LEAK_SUPPRESSIONS; Debian's names lsan-debian.supp). Each entry names one function in a library's own
 # code, never a whole library. Spec section 9 and CONTRIBUTING.md list each, with these reasons.
 
-# libdecor 0.2.5 (libdecor-0.2.5-2.fc44), its GTK plugin, every run on SDL's Wayland driver (check 67's
-# Weston 15 runs): 672 bytes in 4 objects, a DBusError's name and message from each of two calls.
+# libdecor 0.2.5 (measured on Fedora 44's libdecor-0.2.5-2.fc44, as are the offsets below; Fedora 45 has
+# 0.2.5-3), its GTK plugin, every run on SDL's Wayland driver (check 67's Weston 15 runs): 672 bytes in
+# 4 objects, a DBusError's name and message from each of two calls.
 #   malloc / realloc <- _dbus_strdup / _dbus_string_append_printf_valist <- _dbus_set_error_valist
 #   <- dbus_set_error <- _dbus_read_local_machine_uuid <- _dbus_get_local_machine_uuid_encoded
 #   <- _dbus_transport_open_autolaunch <- _dbus_transport_open <- _dbus_connection_open_internal
