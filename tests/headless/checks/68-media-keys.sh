@@ -412,12 +412,13 @@ F68_RUNS_NOW='StartupCmd: the Media keys prompt closed, so it runs now'
 # A function to empty the marker's folder before a run
 f68_clear_marks() { rm -rf "$F68_MARKS"; mkdir -p "$F68_MARKS"; chown tester:tester "$F68_MARKS"; }
 
-# A function to count the marker's lines, waiting up to 5 s for the file when WAIT is set: :fork's command can
-# write after the launcher has gone on
+# A function to count the marker's lines, waiting (up to run.sh's guard_s) for the file when WAIT is set:
+# :fork's command can write after the launcher has gone on. The 0.5 s after it is a floor, for a second
+# line. A HUNG line goes to stderr, out of the count.
 f68_marks() {
-    local file=$F68_MARKS/startup.txt i
+    local file=$F68_MARKS/startup.txt
     if [ -n "${1:-}" ]; then
-        for i in $(seq 25); do [ -s "$file" ] && break; sleep 0.2; done
+        wait_for "the StartupCmd marker $file" '' test -s "$file"
         sleep 0.5
     fi
     [ -f "$file" ] && wc -l < "$file" || echo 0
