@@ -686,7 +686,7 @@ static bool recreate_window(const WindowPlan *plan)
     window_id = SDL_GetWindowID(window);
     window_kind = plan->kind;
 #ifdef _WIN32
-    platform_window_changed(old_window, window);   // The hotkeys leave the old HWND for the new, which is marked if Transparent
+    platform_window_changed(old_window, window);   // The hotkeys leave the old HWND for the new, which the taskbar hears of
 #endif
 
     // To the front while the old window still holds the foreground, which this process may then give

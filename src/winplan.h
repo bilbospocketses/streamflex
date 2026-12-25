@@ -22,7 +22,6 @@ typedef enum { WINDOW_FULLSCREEN, WINDOW_TRANSPARENT_SHORT } WindowKind;
 typedef struct {
     WindowKind kind;
     const char *render_list;   // NULL: pass no list (SDL_RENDER_DRIVER chose)
-    bool mark_fullscreen;      // ITaskbarList2::MarkFullscreenWindow on the HWND
     bool refused;              // An override outside the transparent list: use the opaque window
     char reason[128];          // Set when refused: "SDL_RENDER_DRIVER=<value> is not in the transparent list"
 } WindowPlan;
@@ -42,6 +41,15 @@ WindowRect window_short_rect(WindowRect display);
 // the kinds differ, and never to a Transparent window again once no renderer could draw one
 // (`transparent_failed`, cleared when another Mode is chosen)
 bool window_must_change(WindowKind now, WindowKind wanted, bool transparent_failed);
+
+// Whether the taskbar is told that a new window covers the screen (ITaskbarList2::MarkFullscreenWindow,
+// TRUE). Always for a Transparent window: it is one row short, so Windows does not count it as fullscreen
+// and would draw the taskbar over icons and titles. For an opaque one only once the taskbar was told of a
+// window before it (`told`): a run that never goes Transparent leaves it to Windows, which finds a
+// fullscreen window by itself, and never starts COM. FALSE is never sent: it brought the taskbar over a
+// fullscreen window that was never Transparent, and TRUE took it away again (measured in a Windows guest,
+// 2026-12-25; Microsoft's page says FALSE only goes back to detection).
+bool window_tells_taskbar(bool transparent, bool told);
 
 // Failed presents in a row on a Transparent window that make a lost device: the Vulkan fix fails a
 // swapchain the surface cannot give alpha whenever it is rebuilt (a resize, a VSync toggle, another
