@@ -1,5 +1,6 @@
-# What the launcher does with a command once it is run: one it launched and that has finished is reaped, and a
-# QuitCmd that itself quits ends the launcher once, with the exit code of what ended it.
+# What the launcher does with a command once it is run: one it launched and that has finished is reaped, one that is a
+# .desktop file runs its Exec line without the field codes, and a QuitCmd that itself quits ends the launcher once,
+# with the exit code of what ended it.
 
 # A function to list the children of the process PID that have finished and that nothing has waited for (zombies).
 # A process's state and its parent come after its name in brackets, which may hold spaces
@@ -35,6 +36,18 @@ f27_ran 2 && [ "$(wc -w <<< "$f27_pid")" = 1 ] && [ -f "$out/f27-fork.second" ] 
 result "commands: one that has finished is reaped as the next is launched (exit $(cat "$out/f27-fork.code"))" $ok
 echo "      zombies after the first: $(tr '\n' ' ' < "$out/f27-fork.first"); after the second: $(tr '\n' ' ' < "$out/f27-fork.second")"
 rm -f "$TESTER_HOME/f27-ran"
+
+# A tile whose command is a .desktop file runs its Exec line, here a script that writes the arguments it was given to
+# ~/f27-args, one a line: the field codes %U and %f are not among them, and "50 %%" is the one argument "50 %"
+f27_app() { wait_for 'the app to write its arguments' "$2" [ -e "$TESTER_HOME/f27-args" ]; }
+rm -f "$TESTER_HOME/f27-args" "$TESTER_HOME/f27-args.part"
+run_keys f27-desktop Return +f27_app
+ok=1
+printf '%s\n' --fullscreen '50 %' last > "$out/f27-want"
+cmp -s "$out/f27-want" "$TESTER_HOME/f27-args" && ran_clean f27-desktop && ok=0
+result "commands: a .desktop file's app is launched without the field codes (exit $(cat "$out/f27-desktop.code"))" $ok
+echo "      its arguments: $(paste -sd'|' "$TESTER_HOME/f27-args" 2> /dev/null)"
+rm -f "$TESTER_HOME/f27-args"
 
 # QuitCmd=:quit, which the settings' command list offers, quits: the command is run once, and the launcher ends
 # with exit code 0, where each quit used to run it again until the stack was full

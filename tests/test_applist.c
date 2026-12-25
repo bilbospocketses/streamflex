@@ -452,6 +452,7 @@ static void test_strip_field_codes(void)
     CHECK_STR(stripped("app \"%f\""), "app \"%f\"");               // In quotes
     CHECK_STR(stripped("app %"), "app %");                         // Cut short: no byte past the end is read
     CHECK_STR(stripped("app "), "app ");
+    CHECK_STR(stripped("app --label \"50 %\" --name \"a b\""), "app --label \"50 %\" --name \"a b\"");   // No letter after it
 
     // %% is one percent sign, anywhere in the line, and never the start of a code
     CHECK_STR(stripped("app %% x"), "app % x");

@@ -121,9 +121,9 @@ tar -C /src --exclude=./build --exclude=./.git --exclude=./headless-out --exclud
 # 39162761021 at 2acc058, on 2026-10-18 (each file's SHARD BEGIN to SHARD END, by the job log's times).
 # 68-media-keys.sh's is an estimate from its runs (thirty-one runs, about 4 s each to start and stop,
 # and about 310 keys, each waited on for its frame and a second more under ASan), until a set measures it.
-# 27-commands.sh's (three runs), and what 15-home.sh's two runs with no log file add to its time, are estimates too.
+# 27-commands.sh's (four runs), and what 15-home.sh's two runs with no log file add to its time, are estimates too.
 declare -A shard_seconds=(
-    [10-grid.sh]=10 [15-home.sh]=8 [20-refresh.sh]=1 [25-menus.sh]=2 [27-commands.sh]=11 [30-backgrounds.sh]=20
+    [10-grid.sh]=10 [15-home.sh]=8 [20-refresh.sh]=1 [25-menus.sh]=2 [27-commands.sh]=15 [30-backgrounds.sh]=20
     [40-titles.sh]=11 [41-parse.sh]=18 [42-features.sh]=18 [45-shadows.sh]=3 [46-region.sh]=2
     [47-screen.sh]=100 [47-screen-timing.sh]=12
     [48-device-loss.sh]=150 [48-device-loss-timing.sh]=20 [48-pad-repeat.sh]=9 [49-fade-wall-time.sh]=25

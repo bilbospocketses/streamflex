@@ -23,9 +23,9 @@ int applist_filter(const AppList *list, const char *query, int *indexes, int max
 int applist_parse_desktop(const char *path, const char *text, size_t length, const char *lang, AppItem *out);  // 1 an app, 0 skipped, -1 out of memory
 bool applist_failed(const AppList *list);   // An add ran out of memory, so the list is short
 void applist_item_clear(AppItem *item);     // Frees what applist_parse_desktop() filled in
-// Takes the field codes (%U, %f and the like) out of a .desktop file's Exec line, in place: each one that
-// stands as a word of its own, with the space before it. One inside a word (VPN=%f) stays; %% becomes the one
-// percent sign it stands for
+// Takes the field codes (%U, %f and the like: a '%' and a letter) out of a .desktop file's Exec line, in place:
+// each one that stands as a word of its own, with the space before it. One inside a word (VPN=%f) stays, and so
+// does a '%' before anything but a letter; %% becomes the one percent sign it stands for
 void applist_strip_field_codes(char *exec);
 // The data folders apps (in applications/) and their icons are found in, in the order a file in one
 // shadows the same file in a later one: XDG_DATA_HOME, XDG_DATA_DIRS, the Flatpak exports, Snap's. They
