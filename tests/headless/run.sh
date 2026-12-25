@@ -2,7 +2,7 @@
 # StreamFlex headless checks. Builds the launcher with ASan and UBSan, starts a virtual X display,
 # runs fixture configs (some with key presses) and reads the debug log, the files they write and
 # the screen. Runs inside the image built from this folder's Dockerfile (Debian) or
-# Dockerfile.fedora (Fedora 44), with the repo mounted read-only at
+# Dockerfile.fedora (Fedora 45), with the repo mounted read-only at
 # /src and an output folder at /out. No step branches on the distribution: what differs between
 # the images is detected, or declared by the image (LEAK_SUPPRESSIONS, the leak pass's suppressions).
 #   run.sh <label>              every check in checks/, in name order

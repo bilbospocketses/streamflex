@@ -16,8 +16,8 @@ leak:VULKAN_CreateRenderer
 #   -> X11_GL_GetVisual (x11opengl.c:688) -> glXChooseVisual -> __glXInitialize
 #   -> AllocAndFetchScreenConfigs / driswCreateScreen / glx_screen_init (__glXQueryServerString,
 #   glx_config_create_list)
-# Mesa's GLX state for the X display, made once and not freed at exit with this pair; Fedora's SDL
-# 3.4.18 and Mesa 26.2.4 are clean. No upstream report exists.
+# Mesa's GLX state for the X display, made once and not freed at exit with this pair; Fedora 45's SDL
+# 3.4.20 and Mesa 26.2.7 are clean. No upstream report exists.
 leak:__glXInitialize
 
 # fontconfig 2.15.0 (libfontconfig1 2.15.0-2.3), every run that builds the fallback candidates from the
@@ -30,8 +30,9 @@ leak:__glXInitialize
 # fontconfig loses the <pattern> it parses inside <selectfont><rejectfont> (a 256-byte element array, and
 # the two values it points to). Debian enables a file holding one, 70-no-bitmaps-except-emoji.conf
 # (outline and scalable false). With that file alone in a config, the parse leaks the same 320 bytes on
-# Debian's 2.15.0 and on Fedora's 2.17.0 (measured, t116a/light/leak-name.sh and leak-fedora.sh). Fedora
-# does not enable the file, so its leak pass is clean. No upstream report was looked for.
+# Debian's 2.15.0 and on Fedora 44's 2.17.0 (measured, t116a/light/leak-name.sh and leak-fedora.sh).
+# Fedora 44 did not enable the file, so its leak pass was clean, as Fedora 45's is, on 2.18.3. No
+# upstream report was looked for.
 # The entry names the parser of that element. StreamFlex's code never runs under FcParsePattern, which
 # fontconfig runs only while it reads its configuration, so the entry cannot hide a leak of StreamFlex's
 # own: a font set left open in the same run, after fontconfig read its configuration, is still reported

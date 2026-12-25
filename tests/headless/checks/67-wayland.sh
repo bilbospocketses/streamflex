@@ -1,6 +1,6 @@
 # Native Wayland (spec section 5). StreamFlex sets no video driver: SDL 3.2.10 and later prefer
 # Wayland only when the compositor offers wp_fifo_manager_v1, and otherwise use X11. A Weston
-# headless compositor runs beside Xvfb so that the choice is a real one. Weston 15 (Fedora 44)
+# headless compositor runs beside Xvfb so that the choice is a real one. Weston 15 (Fedora 45)
 # advertises fifo-v1 with every backend, and Weston 14 (Debian trixie) has none, so each image runs
 # one branch of SDL's rule; the Weston version is read, never the distribution. Read in Weston's
 # source:
