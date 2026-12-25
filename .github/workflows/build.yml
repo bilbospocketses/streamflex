@@ -407,6 +407,9 @@ jobs:
           version=$(grep -m1 -oE '^[[:space:]]*VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | awk '{print $2}')
           if [ -z "$version" ]; then echo "::error::No project VERSION found in CMakeLists.txt"; exit 1; fi
           DESTDIR="$PWD/stage" cmake --install build
+          # GNOME reads hicolor through its icon cache, which only a package's install refreshes: until then an icon
+          # unpacked there is not seen. It looks in pixmaps too, which has no cache
+          install -Dm644 stage/usr/share/icons/hicolor/scalable/apps/streamflex.svg stage/usr/share/pixmaps/streamflex.svg
           share=stage/usr/share/streamflex
           readelf -d stage/usr/bin/streamflex | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p' > needed.txt
           if [ ! -s needed.txt ]; then echo "::error::readelf found no NEEDED entries in usr/bin/streamflex"; exit 1; fi
@@ -483,10 +486,11 @@ jobs:
           echo "$out"
           grep -qF "version $version," <<< "$out" || { echo "::error::streamflex --version does not report $version"; exit 1; }
           for want in /usr/share/streamflex/config.ini /usr/share/applications/streamflex.desktop \
-              /usr/share/icons/hicolor/scalable/apps/streamflex.svg /usr/share/licenses/streamflex/LICENSE \
+              /usr/share/icons/hicolor/scalable/apps/streamflex.svg /usr/share/pixmaps/streamflex.svg \
+              /usr/share/licenses/streamflex/LICENSE \
               /usr/share/streamflex/assets/icons/library/icons.ini /usr/share/streamflex/assets/icons/library/brands/NOTICE.md \
               /usr/share/streamflex/assets/icons/library/generic/apps.svg; do
-            [ -f "$want" ] || { echo "::error::$want is not in the tarball"; exit 1; }
+            [ -f "$want" ] && [ -s "$want" ] || { echo "::error::$want is missing or empty in the tarball"; exit 1; }
           done
           info=$(cat /usr/share/streamflex/BUILD-INFO.txt)
           [ "$info" = "$(printf 'commit=%s\nrun=%s' "$COMMIT" "$GITHUB_RUN_ID")" ] || { echo "::error::BUILD-INFO.txt is not this run's: $info"; exit 1; }
