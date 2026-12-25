@@ -7,6 +7,7 @@ Windows, where Ctrl+C ends PowerShell's script the way SIGINT does here; that is
 each ends on its event, and CI runs this under stall-watch.sh.
 """
 
+import ctypes
 import os
 import select
 import signal
@@ -16,12 +17,17 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "stall-watch.ps1"
 WATCH = ["pwsh", "-NoProfile", "-File", str(SCRIPT), "Test"]
+PR_SET_CHILD_SUBREAPER = 36  # linux/prctl.h
 
 
 class ExitCode(unittest.TestCase):
     def start(self, shell):
-        """The watcher running `sh -c SHELL`, which must first print "ready <its pid>"; returns the watcher and a
-        descriptor of the command's process, which polls readable once that process has ended."""
+        """The watcher running `sh -c SHELL`, which must first print "ready" and the pids to watch; returns the
+        watcher and a descriptor of each of those processes, which polls readable once that process has ended. A
+        process orphaned under the watcher becomes this one's child, so a test can read how it ended."""
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+        self.assertEqual(prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0), 0, os.strerror(ctypes.get_errno()))
+        self.addCleanup(prctl, PR_SET_CHILD_SUBREAPER, 0, 0, 0, 0)
         # stall-watch.sh, which runs this in CI, starts its command in the background, where bash has it ignore
         # SIGINT; the watcher would inherit that and never see the test's. One this process handles is not inherited
         self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
@@ -35,13 +41,20 @@ class ExitCode(unittest.TestCase):
                 pass
             watcher.wait()
             watcher.stdout.close()
+            try:
+                while True:
+                    os.waitpid(-watcher.pid, 0)  # each orphan of that group, until none is left
+            except ChildProcessError:
+                pass
 
         self.addCleanup(stop_survivors)
         line = watcher.stdout.readline().split()
         self.assertEqual(line[:1], ["ready"], line)
-        command = os.pidfd_open(int(line[1]))
-        self.addCleanup(os.close, command)
-        return watcher, command
+        processes = []
+        for pid in line[1:]:
+            processes.append(os.pidfd_open(int(pid)))
+            self.addCleanup(os.close, processes[-1])
+        return watcher, *processes
 
     def test_an_uninterrupted_watcher_ends_with_its_own_code(self):
         for command, setting, code in ((["sh", "-c", "exit 0"], {}, 0), (["sh", "-c", "exit 7"], {}, 7), ([], {}, 2),
@@ -67,10 +80,19 @@ class ExitCode(unittest.TestCase):
         self.assertEqual(code[last + 1], "$Host.SetShouldExit($own ?? 130)")
 
     def test_an_interrupted_watcher_fails_the_step_and_stops_its_command(self):
-        watcher, command = self.start('echo "ready $$"; exec sleep 3600')
-        watcher.send_signal(signal.SIGINT)  # to the watcher alone, never to its command
+        # The shell becomes a sleep of its own, which never waits for its child: a shell in `wait` could collect the
+        # child's end before this test does, and would end by itself once the child had
+        watcher, command, child = self.start('sleep 3600 & echo "ready $$ $!"; exec sleep 3600')
+        watcher.send_signal(signal.SIGINT)  # to the watcher alone, never to its command or the command's child
         self.assertEqual(watcher.wait(), 130)
+        # The watcher waited for the command, so that has ended already
         self.assertTrue(select.select([command], [], [], 0)[0], "the command outlived its watcher")
+        # It kills the child but does not wait for it, so the child may still be ending. This SIGTERM ends a child
+        # that was spared; one with the watcher's SIGKILL already on it still ends by that. Either way the wait ends
+        signal.pidfd_send_signal(child, signal.SIGTERM)
+        ended = os.waitid(os.P_PIDFD, child, os.WEXITED)
+        self.assertEqual((ended.si_code, ended.si_status), (os.CLD_KILLED, signal.SIGKILL),
+                         "the command's child outlived its watcher")
 
 
 if __name__ == "__main__":
