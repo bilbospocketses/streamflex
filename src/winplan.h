@@ -46,7 +46,7 @@ bool window_must_change(WindowKind now, WindowKind wanted, bool transparent_fail
 // TRUE). Always for a Transparent window: it is one row short, so Windows does not count it as fullscreen
 // and would draw the taskbar over icons and titles. For an opaque one only once the taskbar was told of a
 // window before it (`told`): a run that never goes Transparent leaves it to Windows, which finds a
-// fullscreen window by itself, and never starts COM. FALSE is never sent: it brought the taskbar over a
+// fullscreen window by itself, and the taskbar's list is never made. FALSE is never sent: it brought the taskbar over a
 // fullscreen window that was never Transparent, and TRUE took it away again (measured in a Windows guest,
 // 2026-12-25; Microsoft's page says FALSE only goes back to detection).
 bool window_tells_taskbar(bool transparent, bool told);

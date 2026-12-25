@@ -1184,7 +1184,7 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 18.54 | `[All]` | streamflex-ctest | `test_osk.c` `test_back` |
 | 18.55 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-back` |
 | 18.55 | `[Win]` | manual | qa-harness item 75, planned |
-| 18.56 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-done` |
+| 18.56 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-done`, with `84-keyboard.sh` run `f84-gray` |
 | 18.56 | `[Win]` | manual | qa-harness item 75, planned |
 | 18.57 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-real` |
 | 18.57 | `[Win]` | manual | qa-harness item 75, planned |
