@@ -299,8 +299,10 @@ static void test_value_valid(void)
     // As many sequences as the backend keeps, and one more
     char text[MEDIAKEYS_VALUE_MAX];
     size_t used = 0;
-    for (int i = 0; i < MEDIAKEYS_PLASMA_SEQUENCES_MAX; i++)
-        used += (size_t) snprintf(text + used, sizeof(text) - used, "%s1,0,0,0", i > 0 ? "|" : "");
+    for (int i = 0; i < MEDIAKEYS_PLASMA_SEQUENCES_MAX; i++) {
+        snprintf(text + used, sizeof(text) - used, "%s1,0,0,0", i > 0 ? "|" : "");
+        used = strlen(text);
+    }
     CHECK(mediakeys_value_valid(MEDIAKEYS_PLASMA, text));
     snprintf(text + used, sizeof(text) - used, "|1,0,0,0");
     CHECK(mediakeys_value_safe(text));                                      // config.ini can hold it
