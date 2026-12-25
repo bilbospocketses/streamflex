@@ -7,14 +7,14 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 
 | Measure | Count |
 |---|---|
-| Rows | 728 |
-| Row halves | 1221 |
-| Verdicts per release (row x desktop) | 2943 |
+| Rows | 731 |
+| Row halves | 1224 |
+| Verdicts per release (row x desktop) | 2946 |
 | `streamflex-ctest` halves | 9 (45 verdicts) |
 | `streamflex-headless` halves | 335 (1340 verdicts) |
 | `qa-harness` halves | 160 (160 verdicts) |
-| `manual` halves | 717 (1398 verdicts) |
-| **Automated today** | 504 of 1221 halves; 1545 of 2943 verdicts (52 %) |
+| `manual` halves | 720 (1401 verdicts) |
+| **Automated today** | 504 of 1224 halves; 1545 of 2946 verdicts (52 %) |
 
 <!-- summary:end -->
 
@@ -454,6 +454,7 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 5.72 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.73 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.74 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
+| 5.74b | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.75 | `[Win]` | manual | needs a GPU driving the display, and a real change of display mode |
 | 5.76 | `[Win]` | manual | needs a GPU driving the display, and a second display |
 | 5.77 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
@@ -466,7 +467,9 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 5.84 | `[Win]` | manual | qa-harness item 75, planned |
 | 5.85 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.86 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
+| 5.86b | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.87 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
+| 5.87b | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.88 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.89 | `[Win]` | manual | qa-harness item 75, planned |
 | 5.90 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
