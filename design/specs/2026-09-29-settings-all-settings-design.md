@@ -262,7 +262,7 @@ Each picker is a pure model (no SDL types, no rendering and no globals, as 3a's 
 - **`test_bindings`** (new): the safety floor, refusing unknown keys, `HotkeyN` numbering, and the 10 s revert's state machine.
 - **`test_inidoc`** (extended): list mode, and a list save after a hand edit.
 
-### Headless harness (`tests/headless`, Debian and Fedora 44 in CI)
+### Headless harness (`tests/headless`, Debian and Fedora in CI)
 
 - Every page is opened and every row stepped once.
 - Each feature is switched off and on and has a value changed, under ASan. **The leak pass proves that stopping a feature frees everything.**

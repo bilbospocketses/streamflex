@@ -368,7 +368,8 @@ jobs:
   # are qa-harness's: one file in an artifact named streamflex-fedora44-x86_64, which the release job
   # fetches by that name. The build dependencies come from Fedora 44's release repo only, never
   # updates, so the binary needs nothing newer than the frozen repo a fresh install has.
-  # The image is the headless Fedora image's own, through mirror.gcr.io as above.
+  # The image is Fedora 44, the release's target, through mirror.gcr.io as above. The headless Fedora
+  # image has a newer base of its own (tests/headless/Dockerfile.fedora).
   build_fedora:
     name: Fedora
     runs-on: ubuntu-24.04
@@ -612,7 +613,7 @@ jobs:
   # driven by key presses under a virtual display (tests/headless). It runs in its own container
   # because the harness turns off address randomization for ASan (setarch -R), which Docker's
   # default seccomp profile refuses. One image per distro: Debian trixie, with SDL3 at the port's
-  # floor, and Fedora 44, with its own newer SDL3. One run.sh serves both; what differs between
+  # floor, and Fedora 45, with its own newer SDL3. One run.sh serves both; what differs between
   # them is detected, not named.
   # A pass (every check, plain or with LeakSanitizer on) is too long for one job, so each runs in
   # 2 shards, one job each, as run-shards.ps1 does locally: run.sh <label> [leaks] K/2 runs shard
