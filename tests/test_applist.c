@@ -415,6 +415,55 @@ static void test_appsfolder_id(void)
     CHECK_STR(id, "MSEdge");
 }
 
+// A function to strip a copy of an Exec line in memory of just its size, so ASan sees a byte past its end
+static const char *stripped(const char *exec)
+{
+    static char text[256];
+    size_t size = strlen(exec) + 1;
+    char *copy = malloc(size);
+    if (copy == NULL)
+        return NULL;
+    memcpy(copy, exec, size);
+    applist_strip_field_codes(copy);
+    memcpy(text, copy, strlen(copy) + 1);
+    free(copy);
+    return text;
+}
+
+// A function to test taking the field codes out of an Exec line: at its end, before more words (short ones and
+// more than 32 characters, which strcpy() over itself garbled on some CPUs), and two in one line; what stays; and
+// %%, which is one percent sign
+static void test_strip_field_codes(void)
+{
+    CHECK_STR(stripped("app"), "app");
+    CHECK_STR(stripped("app --kiosk"), "app --kiosk");
+    CHECK_STR(stripped("app %U"), "app");
+    CHECK_STR(stripped("app %U --fullscreen"), "app --fullscreen");
+    CHECK_STR(stripped("app %u --profile=/home/tester/profiles/living-room --fullscreen"),
+              "app --profile=/home/tester/profiles/living-room --fullscreen");
+    CHECK_STR(stripped("flatpak run --branch=stable --file-forwarding org.app.App @@u %U @@"),
+              "flatpak run --branch=stable --file-forwarding org.app.App @@u @@");
+    CHECK_STR(stripped("app --title %c %u"), "app --title");
+    CHECK_STR(stripped("app %u -x %f"), "app -x");
+    CHECK_STR(stripped("app %i %c %k"), "app");
+
+    CHECK_STR(stripped(""), "");
+    CHECK_STR(stripped("env VPN=%f app"), "env VPN=%f app");       // Inside a word
+    CHECK_STR(stripped("app \"%f\""), "app \"%f\"");               // In quotes
+    CHECK_STR(stripped("app %"), "app %");                         // Cut short: no byte past the end is read
+    CHECK_STR(stripped("app "), "app ");
+    CHECK_STR(stripped("app --label \"50 %\" --name \"a b\""), "app --label \"50 %\" --name \"a b\"");   // No letter after it
+
+    // %% is one percent sign, anywhere in the line, and never the start of a code
+    CHECK_STR(stripped("app %% x"), "app % x");
+    CHECK_STR(stripped("app %%"), "app %");
+    CHECK_STR(stripped("app %%U"), "app %U");
+    CHECK_STR(stripped("app %%U %U"), "app %U");
+    CHECK_STR(stripped("app --volume=50%% %U --name=\"100%% off\""), "app --volume=50% --name=\"100% off\"");
+    CHECK_STR(stripped("app %%%%"), "app %%");
+    CHECK_STR(stripped("app %%%"), "app %%");
+}
+
 int main(void)
 {
     test_parse();
@@ -426,5 +475,6 @@ int main(void)
     test_data_dirs();
     test_appsfolder_command();
     test_appsfolder_id();
+    test_strip_field_codes();
     return check_report();
 }

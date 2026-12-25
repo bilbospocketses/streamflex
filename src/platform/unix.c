@@ -20,10 +20,10 @@
 #include "../debug.h"
 #include "../fileio.h"
 #include "../browser.h"
+#include "../applist.h"
 #include "platform.h"
 
 static int desktop_handler(void *user, const char *section, const char *name, const char *value);
-static void strip_field_codes(char *cmd);
 static bool ends_with(const char *string, const char *phrase);
 
 static char self_path[4096];   // The program a restart starts, found before anything is torn down
@@ -48,22 +48,6 @@ bool directory_exists(const char *path)
 {
     struct stat directory;
     return stat(path, &directory) == 0 && S_ISDIR(directory.st_mode) ? true : false;
-}
-
-// A function to remove field codes from .desktop file Exec line
-static void strip_field_codes(char *cmd)
-{
-    size_t start = 0;
-    for (size_t i = 0; i < strlen(cmd); i++) {
-        if (cmd[i] == '%' && i > 0 && cmd[i - 1] == ' ')
-            start = i;
-        else if (start && i > start + 2 && cmd[i] != ' ') {
-            strcpy(cmd + start, cmd + i);
-            start = 0;
-        }
-    }
-    if (start)
-        cmd[start - 1] ='\0'; 
 }
 
 // A function to make a directory, including any intermediate
@@ -121,6 +105,11 @@ static bool ends_with(const char *string, const char *phrase)
 // A function to launch an external application
 bool start_process(char *cmd, bool application)
 {
+    // Reap the commands launched before that have finished: nothing else waits for them, so each would stay
+    // a zombie until StreamFlex ends. The only other child StreamFlex starts, gsettings, is waited for by
+    // the call that runs it (mediakeys_unix.c), so none of its is taken here
+    while (waitpid(-1, NULL, WNOHANG) > 0) {}
+
     // Check if the command is an XDG .desktop file
     char *exec = NULL;
     char *tmp = strdup(cmd);
@@ -149,7 +138,7 @@ bool start_process(char *cmd, bool application)
             return false;
         }
         exec = desktop.exec;
-        strip_field_codes(exec);
+        applist_strip_field_codes(exec);
         cmd = exec;
     }
     free(tmp);
@@ -173,26 +162,25 @@ bool start_process(char *cmd, bool application)
                 NULL
             };
             execvp(file, (char* const*) args);
-            break;
+            _exit(127);   // No shell to run: this copy of StreamFlex ends here, as a shell that finds no command does
 
         // Parent process
         default:
+            free(exec);   // The child has its own copy
             if (!application) 
                 return true;
-            int status;
 
             // Check to see if the shell successfully launched
             SDL_Delay(10);
-            waitpid(child_pid, &status, WNOHANG);
-            if (WIFEXITED(status) && WEXITSTATUS(status) > 126) {
+            int status = 0;
+            pid_t waited = waitpid(child_pid, &status, WNOHANG);
+            if (launch_failed(waited, child_pid, status)) {
                 log_error("Application failed to launch");
                 return false;
             }
             log_debug("Application launched successfully");
-            break;
+            return true;
     }
-    free(exec);
-    return true;
 }
 
 // A function to scan the slideshow directory for image files, by the rule the settings' folder

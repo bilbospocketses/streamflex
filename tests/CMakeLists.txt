@@ -80,10 +80,11 @@ add_test(NAME osk COMMAND test_osk)
 # through bindings.c's model (whose lines the tests parse with inidoc.c), and names a color through
 # colorpick.c's swatches (whose contrast math needs libm). The settings model made again over renamed
 # menus is saved through config_save.c with the menus model's own save (menuedit.c), as the screen saves.
+# The Media keys pages name the desktop through mediakeys.c.
 add_executable(test_settings test_settings.c "${PROJECT_SOURCE_DIR}/src/settings.c" "${PROJECT_SOURCE_DIR}/src/layout.c"
   "${PROJECT_SOURCE_DIR}/src/fileio.c" "${PROJECT_SOURCE_DIR}/src/alloc.c" "${PROJECT_SOURCE_DIR}/src/bindings.c"
   "${PROJECT_SOURCE_DIR}/src/inidoc.c" "${PROJECT_SOURCE_DIR}/src/colorpick.c" "${PROJECT_SOURCE_DIR}/src/menuedit.c"
-  "${PROJECT_SOURCE_DIR}/src/config_save.c")
+  "${PROJECT_SOURCE_DIR}/src/config_save.c" "${PROJECT_SOURCE_DIR}/src/mediakeys.c")
 target_include_directories(test_settings PRIVATE "${PROJECT_SOURCE_DIR}/src")
 link_fileio(test_settings)
 if (UNIX)
@@ -130,7 +131,8 @@ link_fileio(test_browser)
 add_test(NAME browser COMMAND test_browser)
 
 # Unit tests for the installed apps' list: the .desktop reader, the rules that leave apps out, one app
-# found twice, the order, the filter and the data folders (pure; names compare through fileio.c's helpers)
+# found twice, the order, the filter, the data folders and an Exec line's field codes (pure; names compare
+# through fileio.c's helpers)
 add_executable(test_applist test_applist.c "${PROJECT_SOURCE_DIR}/src/applist.c" "${PROJECT_SOURCE_DIR}/src/fileio.c"
   "${PROJECT_SOURCE_DIR}/src/alloc.c")
 target_include_directories(test_applist PRIVATE "${PROJECT_SOURCE_DIR}/src")
@@ -156,12 +158,13 @@ link_fileio(test_iconfind)
 add_test(NAME iconfind COMMAND test_iconfind)
 
 # The allocation-failure proof: every allocation in the pure modules made to fail in turn
-# (colorpick.c allocates nothing; settings.c names colors through it)
+# (colorpick.c allocates nothing; settings.c names colors through it, and desktops through mediakeys.c,
+# which allocates nothing either)
 add_executable(test_alloc test_alloc.c "${PROJECT_SOURCE_DIR}/src/alloc.c" "${PROJECT_SOURCE_DIR}/src/fileio.c"
   "${PROJECT_SOURCE_DIR}/src/inidoc.c" "${PROJECT_SOURCE_DIR}/src/config_save.c" "${PROJECT_SOURCE_DIR}/src/browser.c"
   "${PROJECT_SOURCE_DIR}/src/settings.c" "${PROJECT_SOURCE_DIR}/src/layout.c" "${PROJECT_SOURCE_DIR}/src/listpick.c"
   "${PROJECT_SOURCE_DIR}/src/fontlist.c" "${PROJECT_SOURCE_DIR}/src/bindings.c" "${PROJECT_SOURCE_DIR}/src/colorpick.c"
-  "${PROJECT_SOURCE_DIR}/src/menuedit.c" "${PROJECT_SOURCE_DIR}/src/osk.c")
+  "${PROJECT_SOURCE_DIR}/src/menuedit.c" "${PROJECT_SOURCE_DIR}/src/osk.c" "${PROJECT_SOURCE_DIR}/src/mediakeys.c")
 target_include_directories(test_alloc PRIVATE "${PROJECT_SOURCE_DIR}/src")
 link_fileio(test_alloc)
 if (UNIX)
@@ -260,6 +263,35 @@ endif ()
 add_executable(test_keycodes test_keycodes.c "${PROJECT_SOURCE_DIR}/src/keycodes.c")
 target_include_directories(test_keycodes PRIVATE "${PROJECT_SOURCE_DIR}/src")
 add_test(NAME keycodes COMMAND test_keycodes)
+
+# Unit tests for the media-keys codec: the desktops' key names, Plasma's key sequences as text, whether a
+# value holds a key, the saved shortcuts merged with the desktop's, the values config.ini cannot hold, and the [Desktop Keys] edits (pure; the edits are
+# saved through config_save.c, as the settings screen saves them)
+add_executable(test_mediakeys test_mediakeys.c "${PROJECT_SOURCE_DIR}/src/mediakeys.c"
+  "${PROJECT_SOURCE_DIR}/src/config_save.c" "${PROJECT_SOURCE_DIR}/src/inidoc.c" "${PROJECT_SOURCE_DIR}/src/fileio.c"
+  "${PROJECT_SOURCE_DIR}/src/alloc.c")
+target_include_directories(test_mediakeys PRIVATE "${PROJECT_SOURCE_DIR}/src")
+link_fileio(test_mediakeys)
+add_test(NAME mediakeys COMMAND test_mediakeys)
+
+# The Linux media-key backend (src/platform/mediakeys_unix.c): gsettings through a fake the test puts on the
+# PATH, kglobalaccel's messages without a bus, no session bus, and the test seam's file. The test includes the
+# backend, so its helpers are reached too, and stands in for util.c's copy_string(). Linux only
+if (UNIX)
+  add_executable(test_mediakeys_unix test_mediakeys_unix.c "${PROJECT_SOURCE_DIR}/src/mediakeys.c")
+  target_include_directories(test_mediakeys_unix PRIVATE "${PROJECT_SOURCE_DIR}/src")
+  target_compile_definitions(test_mediakeys_unix PRIVATE STREAMFLEX_TEST_HOOKS)
+  target_link_libraries(test_mediakeys_unix SDL3::SDL3 PkgConfig::DBUS)
+  add_test(NAME mediakeys_unix COMMAND test_mediakeys_unix)
+endif ()
+
+# Unit tests for the rule a launched app is judged by (src/platform/unix.h): a launch that failed against a shell
+# that still runs. Linux only
+if (UNIX)
+  add_executable(test_launch test_launch.c)
+  target_include_directories(test_launch PRIVATE "${PROJECT_SOURCE_DIR}/src")
+  add_test(NAME launch COMMAND test_launch)
+endif ()
 
 # 3b's bindings fixtures load to the bindings they held, and their codes read as the same keys on SDL3
 add_executable(test_bindings_fixtures test_bindings_fixtures.c "${PROJECT_SOURCE_DIR}/src/bindings.c"

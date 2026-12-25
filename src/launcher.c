@@ -210,7 +210,8 @@ Config config = {
     .clock_date_format                = DEFAULT_CLOCK_DATE_FORMAT,
     .clock_include_weekday            = DEFAULT_CLOCK_INCLUDE_WEEKDAY,
     .slideshow_image_duration         = DEFAULT_SLIDESHOW_IMAGE_DURATION,
-    .slideshow_transition_time        = DEFAULT_SLIDESHOW_TRANSITION_TIME
+    .slideshow_transition_time        = DEFAULT_SLIDESHOW_TRANSITION_TIME,
+    .media_keys_ask                   = true
 };
 
 // Initialize default states
@@ -685,7 +686,7 @@ static bool recreate_window(const WindowPlan *plan)
     window_id = SDL_GetWindowID(window);
     window_kind = plan->kind;
 #ifdef _WIN32
-    platform_window_changed(old_window, window);   // The hotkeys leave the old HWND for the new, which is marked if Transparent
+    platform_window_changed(old_window, window);   // The hotkeys leave the old HWND for the new, which the taskbar hears of
 #endif
 
     // To the front while the old window still holds the foreground, which this process may then give
@@ -4139,9 +4140,13 @@ static void retry_exit_hotkey_events(bool at_once)
 }
 #endif
 
-// A function to quit the launcher
+// A function to quit the launcher. A QuitCmd that quits calls it again, so it exits with the first status given
+// that is not success: a fatal error never ends with 0
 void quit(int status)
 {
+    static int exit_status = EXIT_SUCCESS;
+    if (exit_status == EXIT_SUCCESS)
+        exit_status = status;
     log_debug("Quitting program");
     bool message_box = status != EXIT_SUCCESS;
 #ifdef STREAMFLEX_TEST_HOOKS
@@ -4158,17 +4163,21 @@ void quit(int status)
         );
     // Close settings first, saving nothing: while they are open they would swallow the QuitCmd
     settings_close_now();
-    if (config.quit_cmd != NULL) {
-        execute_command(config.quit_cmd);
-        free(config.quit_cmd);
-        config.quit_cmd = NULL;   // cleanup() frees it too
+    // The QuitCmd is taken before it runs: one that quits (:quit, or an app with OnLaunch=Quit) comes back
+    // here, and then finds none to run. cleanup() frees the one in config too
+    char *quit_cmd = config.quit_cmd;
+    config.quit_cmd = NULL;
+    if (quit_cmd != NULL) {
+        execute_command(quit_cmd);
+        free(quit_cmd);
     }
     cleanup();
     release_last();
-    exit(status);
+    exit(exit_status);
 }
 
-// A function to close the log file if it is open; a log on stderr (no home folder) is not ours to close
+// A function to close the log file if it is open; a log on stderr (no home folder, or a log file that could
+// not be opened) is not ours to close
 static void close_log()
 {
     if (log_file != NULL && log_file != stderr)
@@ -4329,17 +4338,38 @@ int main(int argc, char *argv[])
     if (error)
         log_fatal("Could not load default menu %s", config.default_menu);
 
+    // The desktop's media keys, at every start and before the StartupCmd: KDE Plasma and GNOME can take next
+    // and previous track before StreamFlex sees them, so settings open on a prompt to turn the desktop's
+    // shortcuts off (Windows: none). While it is open the StartupCmd waits, and it runs once it closes
+    bool startup_owed = false;
+#ifndef _WIN32
+    bool prompted = settings_start_media_keys();
+#else
+    bool prompted = false;
+#endif
+
     // Execute startup command; a restart's fresh copy runs none, as the start before it ran it
     if (config.startup_cmd != NULL && config.restarted)
         log_debug("Restarted, so the StartupCmd does not run again");
+    else if (config.startup_cmd != NULL && prompted) {
+        startup_owed = true;
+        log_debug("StartupCmd: waits for the Media keys prompt to close");
+    }
     else if (config.startup_cmd != NULL)
         execute_command(config.startup_cmd);
-    
+
     // Main program loop
     log_debug("Begin program loop");
     log_debug("Timing: startup: first menu shown %u ms after the window opened", (unsigned) (ticks_ms() - ticks.program_start));
     while (1) {
         ticks.main = ticks_ms();
+        // The StartupCmd the Media keys prompt held back runs once, as soon as settings have closed, however
+        // the prompt was left
+        if (startup_owed && !settings_is_open() && config.startup_cmd != NULL) {
+            startup_owed = false;
+            log_debug("StartupCmd: the Media keys prompt closed, so it runs now");
+            execute_command(config.startup_cmd);
+        }
 #ifdef STREAMFLEX_TEST_HOOKS
         test_pad_update();
         test_app_update();
