@@ -36,6 +36,10 @@ v0.4.1 is the last release built on SDL2. From v0.5.0, StreamFlex is built on SD
 
 ### Fixed
 - On Windows, going from a *Transparent* background to another while StreamFlex runs, with *Mode* or with *Discard changes*, no longer leaves the taskbar on top of it.
+- On Linux, an app that has just been launched is no longer at risk of being taken for one that failed to start, which skipped *OnLaunch*; and an app that has ended no longer stays behind as a zombie process until StreamFlex ends, but goes when the next one is launched.
+- On Linux, an app launched from its `.desktop` file gets its whole command, with every field code such as `%U` left out and `%%` as the one percent sign it stands for. Before, a long rest of the command after a code could be garbled on some processors, the second of two codes could stay in it, and `%%` was dropped or stayed double.
+- A log file that cannot be opened, as in a program folder the user may not write to, no longer stops StreamFlex: the log goes to stderr, and StreamFlex runs on. Before, the first error to log ended it, and with `-d` it crashed at start.
+- `QuitCmd=:quit` quits. Before, StreamFlex crashed as it ended.
 
 ### Known limits
 - A real keyboard's dead key does not combine with the next letter: on Linux it types nothing (the keyboard's *?123* page has `^`), and on Windows it types its own accent and the next key types on its own. An input method is bypassed, so a Japanese or Chinese layout types Latin letters; the keyboard's accents page covers the European accents.

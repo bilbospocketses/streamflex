@@ -53,6 +53,7 @@ static const char *const WHY_SUBMENU_COMMAND = "A submenu tile's command is its 
 #define APP_TITLE "App"   // A tile's title when its app's or file's name leaves nothing
 static const char *const WHY_OPENS_IT = "This tile opens that menu";
 static const char *const WHY_INSIDE_IT = "That menu is inside the one this tile opens";
+static const char *const WHY_ONE_MENU = "There is no other menu";
 
 // The special commands a tile can run (spec "Special ›"), as the Special page lists them: the title a new tile
 // takes, its library icon, and launcher.h's command (settings.c is pure, so they are written out)
@@ -961,6 +962,7 @@ struct SettingsState {
     struct {                     // The desktop's media-key shortcuts (settings_set_media_keys())
         MediaKeysDesktop desktop;   // MEDIAKEYS_NONE: no Controls row and no pages
         bool holds;              // It holds next or previous track
+        bool missing;            // [Desktop Keys] keeps a shortcut it no longer holds (settings_set_media_keys_missing())
         bool unreadable;         // They could not be read: the Controls row is grayed, and no page opens
     } media;
     char media_note[400];        // The Media keys prompt's note
@@ -1788,7 +1790,7 @@ int settings_rows(SettingsState *state, SettingsRow *rows, int max)
             n = add_row(rows, n, max, action_row("Move", SETTINGS_ACTION_MOVE, true));
             SettingsRow move_to = link_row("Move to menu", "", SETTINGS_PAGE_MOVE_TO, top->menu);
             move_to.tile = top->tile;
-            n = add_row(rows, n, max, move_to);
+            n = add_row(rows, n, max, grayed(move_to, state->menu_count <= 1, WHY_ONE_MENU));
             SettingsRow after = link_row("Add after this tile", "", SETTINGS_PAGE_ADD, top->menu);
             after.tile = top->tile;   // The Add page puts a new tile right after this one
             n = add_row(rows, n, max, after);
@@ -1833,14 +1835,15 @@ int settings_rows(SettingsState *state, SettingsRow *rows, int max)
             break;
         }
         case SETTINGS_PAGE_DESKTOP_KEYS: {
-            // Give them back is grayed while the desktop holds a key, Turn them off while it holds none
+            // Give them back is grayed while the desktop holds a key, unless a saved shortcut is missing from it;
+            // Turn them off is grayed while it holds none
             const char *name = mediakeys_desktop_name(state->media.desktop);
             if (name == NULL)
                 break;
             snprintf(state->media_why, sizeof(state->media_why), "%s already has them", name);
             snprintf(text, sizeof(text), "Give them back to %s", name);
             n = add_row(rows, n, max, grayed(action_row(text, SETTINGS_ACTION_MEDIA_KEYS_RESTORE, true),
-                                             state->media.holds, state->media_why));
+                                             state->media.holds && !state->media.missing, state->media_why));
             n = add_row(rows, n, max, grayed(action_row("Turn them off", SETTINGS_ACTION_MEDIA_KEYS_OFF, true),
                                              !state->media.holds, WHY_KEYS_OFF));
             break;
@@ -3114,7 +3117,16 @@ void settings_set_media_keys(SettingsState *state, MediaKeysDesktop desktop, boo
 {
     state->media.desktop = desktop;
     state->media.holds = holds;
+    state->media.missing = false;
     state->media.unreadable = false;
+    fix_cursor(state);
+}
+
+// A function to say whether the saved shortcuts have one the desktop no longer holds, which Give them back
+// can still give it
+void settings_set_media_keys_missing(SettingsState *state, bool missing)
+{
+    state->media.missing = missing;
     fix_cursor(state);
 }
 
@@ -3127,6 +3139,7 @@ void settings_set_media_keys_unreadable(SettingsState *state, MediaKeysDesktop d
              name != NULL ? name : "the desktop", why);
     state->media.desktop = desktop;
     state->media.holds = false;
+    state->media.missing = false;
     state->media.unreadable = true;
     fix_cursor(state);
 }

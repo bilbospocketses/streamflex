@@ -661,6 +661,21 @@ static void test_seam(void)
     CHECK(!mediakeys_reset_defaults(MEDIAKEYS_PLASMA, NULL, why, sizeof(why)));
     CHECK_STR(why, "the test file stands in for another desktop");
 
+    // then-read: reads work until a change has failed, and fail after it, at its first step or its second key
+    write_text(file, "plasma\n\n16777346,0,0,0\nfail=clear\nfail=then-read\n");
+    CHECK(mediakeys_read(&before, why, sizeof(why)));
+    CHECK(!mediakeys_clear(MEDIAKEYS_PLASMA, &before, &left_changed, why, sizeof(why)));
+    CHECK_STR(why, "the test file fails clear");
+    CHECK(!left_changed);
+    read_text(file, text, sizeof(text));
+    CHECK_STR(text, "plasma\n\n16777346,0,0,0\nfail=clear\nfail=read\n");
+    CHECK(!mediakeys_read(&state, why, sizeof(why)));
+    CHECK_STR(why, "the test file fails read");
+    write_text(file, "plasma\n\n16777346,0,0,0\nfail=write-second\nfail=then-read\n");
+    CHECK(!mediakeys_write(&before, NULL, why, sizeof(why)));
+    CHECK_STR(why, "the test file fails write-second");
+    CHECK(!mediakeys_read(&state, why, sizeof(why)));
+
     write_text(file, "none\n");
     CHECK(mediakeys_read(&state, why, sizeof(why)));
     CHECK_INT(state.desktop, MEDIAKEYS_NONE);

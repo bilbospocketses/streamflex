@@ -131,7 +131,8 @@ link_fileio(test_browser)
 add_test(NAME browser COMMAND test_browser)
 
 # Unit tests for the installed apps' list: the .desktop reader, the rules that leave apps out, one app
-# found twice, the order, the filter and the data folders (pure; names compare through fileio.c's helpers)
+# found twice, the order, the filter, the data folders and an Exec line's field codes (pure; names compare
+# through fileio.c's helpers)
 add_executable(test_applist test_applist.c "${PROJECT_SOURCE_DIR}/src/applist.c" "${PROJECT_SOURCE_DIR}/src/fileio.c"
   "${PROJECT_SOURCE_DIR}/src/alloc.c")
 target_include_directories(test_applist PRIVATE "${PROJECT_SOURCE_DIR}/src")
@@ -264,7 +265,7 @@ target_include_directories(test_keycodes PRIVATE "${PROJECT_SOURCE_DIR}/src")
 add_test(NAME keycodes COMMAND test_keycodes)
 
 # Unit tests for the media-keys codec: the desktops' key names, Plasma's key sequences as text, whether a
-# value holds a key, the values config.ini cannot hold, and the [Desktop Keys] edits (pure; the edits are
+# value holds a key, the saved shortcuts merged with the desktop's, the values config.ini cannot hold, and the [Desktop Keys] edits (pure; the edits are
 # saved through config_save.c, as the settings screen saves them)
 add_executable(test_mediakeys test_mediakeys.c "${PROJECT_SOURCE_DIR}/src/mediakeys.c"
   "${PROJECT_SOURCE_DIR}/src/config_save.c" "${PROJECT_SOURCE_DIR}/src/inidoc.c" "${PROJECT_SOURCE_DIR}/src/fileio.c"
@@ -282,6 +283,14 @@ if (UNIX)
   target_compile_definitions(test_mediakeys_unix PRIVATE STREAMFLEX_TEST_HOOKS)
   target_link_libraries(test_mediakeys_unix SDL3::SDL3 PkgConfig::DBUS)
   add_test(NAME mediakeys_unix COMMAND test_mediakeys_unix)
+endif ()
+
+# Unit tests for the rule a launched app is judged by (src/platform/unix.h): a launch that failed against a shell
+# that still runs. Linux only
+if (UNIX)
+  add_executable(test_launch test_launch.c)
+  target_include_directories(test_launch PRIVATE "${PROJECT_SOURCE_DIR}/src")
+  add_test(NAME launch COMMAND test_launch)
 endif ()
 
 # 3b's bindings fixtures load to the bindings they held, and their codes read as the same keys on SDL3

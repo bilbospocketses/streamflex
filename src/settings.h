@@ -457,6 +457,10 @@ void settings_show_tile(SettingsState *state, int menu, int tile);
 // (kglobalaccel gone from the bus), since NONE would leave a Media keys page on show with no rows, and
 // settings_show_media_keys_failed() no page to say why
 void settings_set_media_keys(SettingsState *state, MediaKeysDesktop desktop, bool holds);
+// Whether [Desktop Keys] keeps a shortcut the desktop no longer holds (mediakeys_merge()), as after a change
+// that failed halfway: Give them back then works though the desktop still holds another key.
+// settings_set_media_keys() sets it back to false, so it is given after that
+void settings_set_media_keys_missing(SettingsState *state, bool missing);
 // A desktop whose shortcuts could not be read as settings opened: the Controls row shows grayed, reading
 // Unknown, with why as its reason ("Couldn't read Plasma's shortcuts: <why>"), and opens no page; the prompt
 // never opens. MEDIAKEYS_NONE leaves no row, as above. settings_set_media_keys() replaces it

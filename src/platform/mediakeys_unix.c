@@ -540,8 +540,9 @@ static bool open_desktop(MediaKeysDesktop desktop, DBusConnection **connection, 
 // desktop: its first line plasma, gnome or none; then each key's value text, a line each, in
 // mediakeys_key_name()'s order; then any of fail=read, fail=clear, fail=clear-second (the second key fails
 // once the first is cleared), fail=write, fail=write-second (the second key fails once the first is set),
-// fail=put-back (with clear-second or write-second, the first key is not put back) and fail=defaults. Every change rewrites
-// the whole file, its fail= lines kept
+// fail=put-back (with clear-second or write-second, the first key is not put back), fail=defaults and
+// fail=then-read (once a change has failed, every read fails too: the line then reads fail=read). Every change
+// rewrites the whole file, its fail= lines kept
 #define FAKE_LINE_MAX 1024
 #define FAKE_FAILS_MAX 8
 #define FAKE_FAIL_MAX 32
@@ -624,6 +625,19 @@ static bool fake_save(const FakeDesktop *fake, char *why, size_t whycap)
     return true;
 }
 
+// A function to note that a change failed: a fail=then-read line becomes fail=read. True when the file must be
+// written for it
+static bool fake_then_read(FakeDesktop *fake)
+{
+    for (int i = 0; i < fake->nfails; i++) {
+        if (strcmp(fake->fails[i], "fail=then-read") == 0) {
+            copy_string(fake->fails[i], "fail=read", FAKE_FAIL_MAX);
+            return true;
+        }
+    }
+    return false;
+}
+
 // A function to read the file for a change to one desktop's keys: false, with why, when it cannot be read,
 // stands in for another desktop, or asks for this step to fail
 static bool fake_begin(FakeDesktop *fake, MediaKeysDesktop desktop, const char *step, char *why, size_t whycap)
@@ -635,6 +649,8 @@ static bool fake_begin(FakeDesktop *fake, MediaKeysDesktop desktop, const char *
         return false;
     }
     if (fake_fails(fake, step)) {
+        if (fake_then_read(fake) && !fake_save(fake, why, whycap))
+            return false;
         say(why, whycap, "the test file fails %s", step);
         return false;
     }
@@ -672,6 +688,7 @@ static bool fake_clear(MediaKeysDesktop desktop, const MediaKeysState *before, b
             bool kept = !fake_fails(&fake, "put-back");
             for (int k = 0; kept && k <= i; k++)
                 copy_string(fake.state.values[k], before->values[k], MEDIAKEYS_VALUE_MAX);
+            fake_then_read(&fake);
             if (!fake_save(&fake, why, whycap))
                 return false;
             if (kept)
@@ -702,6 +719,7 @@ static bool fake_write(const MediaKeysState *saved, bool *left_changed, char *wh
             bool kept = !fake_fails(&fake, "put-back");
             for (int k = 0; kept && k <= i; k++)
                 copy_string(fake.state.values[k], before.values[k], MEDIAKEYS_VALUE_MAX);
+            fake_then_read(&fake);
             if (!fake_save(&fake, why, whycap))
                 return false;
             if (kept)

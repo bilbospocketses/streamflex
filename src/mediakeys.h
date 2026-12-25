@@ -46,6 +46,12 @@ bool mediakeys_value_holds(MediaKeysDesktop desktop, const char *value);   // Wh
 bool mediakeys_holds_next(const MediaKeysState *state);       // Whether the desktop holds next track
 bool mediakeys_holds_previous(const MediaKeysState *state);   // Whether the desktop holds previous track
 
+// A desktop's shortcuts now and those saved before, as one set, to save or to give back: each key's value as the
+// desktop holds it now, or the saved one where it holds none. True when a key's
+// shortcut was taken from `saved`: one the desktop no longer holds, which only the saved copy can give back.
+// Another desktop's saved set, or none, gives `now` as it is, and false. `out` may be neither of the two
+bool mediakeys_merge(const MediaKeysState *saved, const MediaKeysState *now, MediaKeysState *out);
+
 // Plasma's key sequences, 4 ints each, as value text; false (and "") when they do not fit in cap. seqs is
 // read only; it is not const so that a caller's int[n][4] passes without a cast (ISO C before C23)
 bool mediakeys_plasma_format(int (*seqs)[4], int nseq, char *out, size_t cap);

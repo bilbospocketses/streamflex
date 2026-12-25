@@ -254,6 +254,25 @@ bool mediakeys_holds_previous(const MediaKeysState *state)
     return holds_either(state, 1);
 }
 
+// A function to merge a desktop's saved shortcuts with what it holds now, key by key: the value now, or the
+// saved one where the desktop holds none. So a shortcut the user has set since is kept, and so is one that
+// only the saved copy still has. A saved value that binds no key either (GNOME's "['']") is copied as it was,
+// but is nothing to give back, so it does not count as taken
+bool mediakeys_merge(const MediaKeysState *saved, const MediaKeysState *now, MediaKeysState *out)
+{
+    *out = *now;
+    if (saved->desktop != now->desktop)
+        return false;
+    bool taken = false;
+    for (int i = 0; i < mediakeys_key_count(now->desktop); i++) {
+        if (mediakeys_value_holds(now->desktop, now->values[i]))
+            continue;
+        memcpy(out->values[i], saved->values[i], sizeof(out->values[i]));
+        taken = taken || mediakeys_value_holds(saved->desktop, saved->values[i]);
+    }
+    return taken;
+}
+
 // A function to give the longest [Desktop Keys] key a value is saved under
 static size_t longest_config_key(void)
 {

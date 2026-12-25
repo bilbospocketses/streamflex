@@ -108,7 +108,7 @@ StreamFlex has a debug mode which may be enabled as follows:
 ```bash
 streamflex -d
 ```
-This will output a logfile named `streamflex.log` in the same directory as `streamflex.exe` on Windows, and in `~/.local/share/streamflex` on Linux. 
+This will output a logfile named `streamflex.log` in the same directory as `streamflex.exe` on Windows, and in `~/.local/share/streamflex` on Linux. When that file cannot be opened, the log goes to stderr instead, and StreamFlex runs on.
 
 ## Development Status
 This project started from complexlogic's original Flex Launcher at v2.2 and is developed independently; it does not sync with or contribute back to that project. Versioning restarted at 0.1.0, which was published under the name Flex Launcher; the project has been StreamFlex since. A major overhaul is under way, and the project stays below 1.0 until it is in place and working, so expect changes between 0.x releases. See [CHANGELOG.md](CHANGELOG.md) for what has changed.

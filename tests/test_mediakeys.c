@@ -242,6 +242,65 @@ static void test_holds_next_previous(void)
     CHECK(!mediakeys_holds_previous(NULL));
 }
 
+// A function to test merging the saved shortcuts with what the desktop holds now, key by key: the value now, or
+// the saved one where it holds none, and whether a shortcut was taken from the saved ones
+static void test_merge(void)
+{
+    // A change that failed halfway: next track left cleared, previous track still held
+    MediaKeysState saved = state_of(MEDIAKEYS_PLASMA, "16777347,0,0,0|117440594,0,0,0", "16777346,0,0,0", "", "");
+    MediaKeysState now = state_of(MEDIAKEYS_PLASMA, "", "16777346,0,0,0", "", "");
+    MediaKeysState out;
+    CHECK(mediakeys_merge(&saved, &now, &out));
+    CHECK_INT(out.desktop, MEDIAKEYS_PLASMA);
+    CHECK_STR(out.values[0], "16777347,0,0,0|117440594,0,0,0");
+    CHECK_STR(out.values[1], "16777346,0,0,0");
+
+    // Previous track set by hand since: the new shortcut is kept, and next track is still taken
+    now = state_of(MEDIAKEYS_PLASMA, "0,0,0,0", "83886160,0,0,0", "", "");
+    CHECK(mediakeys_merge(&saved, &now, &out));
+    CHECK_STR(out.values[0], "16777347,0,0,0|117440594,0,0,0");
+    CHECK_STR(out.values[1], "83886160,0,0,0");
+
+    // Both set by hand since: the saved ones are old, and nothing is taken
+    now = state_of(MEDIAKEYS_PLASMA, "83886158,0,0,0", "83886160,0,0,0", "", "");
+    CHECK(!mediakeys_merge(&saved, &now, &out));
+    CHECK_STR(out.values[0], "83886158,0,0,0");
+    CHECK_STR(out.values[1], "83886160,0,0,0");
+
+    // The desktop holds none: every saved one is taken
+    now = state_of(MEDIAKEYS_PLASMA, "", "", "", "");
+    CHECK(mediakeys_merge(&saved, &now, &out));
+    CHECK_STR(out.values[0], saved.values[0]);
+    CHECK_STR(out.values[1], saved.values[1]);
+
+    // A key that had no shortcut when it was saved has none to give back
+    saved = state_of(MEDIAKEYS_PLASMA, "", "16777346,0,0,0", "", "");
+    now = state_of(MEDIAKEYS_PLASMA, "", "16777346,0,0,0", "", "");
+    CHECK(!mediakeys_merge(&saved, &now, &out));
+    CHECK_STR(out.values[0], "");
+
+    // Nothing saved, or another desktop's: what the desktop holds, as it is
+    memset(&saved, 0, sizeof(saved));
+    CHECK(!mediakeys_merge(&saved, &now, &out));
+    CHECK_INT(out.desktop, MEDIAKEYS_PLASMA);
+    CHECK_STR(out.values[1], "16777346,0,0,0");
+    saved = state_of(MEDIAKEYS_GNOME, "['a']", "['b']", "['c']", "['d']");
+    CHECK(!mediakeys_merge(&saved, &now, &out));
+    CHECK_INT(out.desktop, MEDIAKEYS_PLASMA);
+    CHECK_STR(out.values[0], "");
+
+    // GNOME: next was "['']" as shipped, which holds nothing: it is kept as it was, and is not a shortcut taken
+    saved = state_of(MEDIAKEYS_GNOME, "['']", "['']", "['XF86AudioNext']", "['XF86AudioPrev']");
+    now = state_of(MEDIAKEYS_GNOME, "@as []", "['']", "['XF86AudioNext']", "['XF86AudioPrev']");
+    CHECK(!mediakeys_merge(&saved, &now, &out));
+    CHECK_STR(out.values[0], "['']");
+    now = state_of(MEDIAKEYS_GNOME, "@as []", "@as []", "@as []", "['XF86AudioPrev']");
+    CHECK(mediakeys_merge(&saved, &now, &out));
+    CHECK_STR(out.values[0], "['']");
+    CHECK_STR(out.values[2], "['XF86AudioNext']");
+    CHECK_STR(out.values[3], "['XF86AudioPrev']");
+}
+
 // A function to test which values config.ini reads back as written
 static void test_value_safe(void)
 {
@@ -542,6 +601,7 @@ int main(void)
     test_plasma_format_room();
     test_value_holds();
     test_holds_next_previous();
+    test_merge();
     test_value_safe();
     test_value_valid();
     test_save_edits();

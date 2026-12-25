@@ -4140,9 +4140,13 @@ static void retry_exit_hotkey_events(bool at_once)
 }
 #endif
 
-// A function to quit the launcher
+// A function to quit the launcher. A QuitCmd that quits calls it again, so it exits with the first status given
+// that is not success: a fatal error never ends with 0
 void quit(int status)
 {
+    static int exit_status = EXIT_SUCCESS;
+    if (exit_status == EXIT_SUCCESS)
+        exit_status = status;
     log_debug("Quitting program");
     bool message_box = status != EXIT_SUCCESS;
 #ifdef STREAMFLEX_TEST_HOOKS
@@ -4159,17 +4163,21 @@ void quit(int status)
         );
     // Close settings first, saving nothing: while they are open they would swallow the QuitCmd
     settings_close_now();
-    if (config.quit_cmd != NULL) {
-        execute_command(config.quit_cmd);
-        free(config.quit_cmd);
-        config.quit_cmd = NULL;   // cleanup() frees it too
+    // The QuitCmd is taken before it runs: one that quits (:quit, or an app with OnLaunch=Quit) comes back
+    // here, and then finds none to run. cleanup() frees the one in config too
+    char *quit_cmd = config.quit_cmd;
+    config.quit_cmd = NULL;
+    if (quit_cmd != NULL) {
+        execute_command(quit_cmd);
+        free(quit_cmd);
     }
     cleanup();
     release_last();
-    exit(status);
+    exit(exit_status);
 }
 
-// A function to close the log file if it is open; a log on stderr (no home folder) is not ours to close
+// A function to close the log file if it is open; a log on stderr (no home folder, or a log file that could
+// not be opened) is not ours to close
 static void close_log()
 {
     if (log_file != NULL && log_file != stderr)

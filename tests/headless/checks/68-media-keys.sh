@@ -364,6 +364,149 @@ result "media keys: a Give them back whose put-back fails says some shortcuts ma
 echo "      the row read: $(f68_row_values f68-putback)"
 f68_show f68-putback
 
+# A clear whose put-back failed, from Controls: next track is left cleared while Plasma still holds previous track,
+# and the saved shortcuts are the only way back. Give them back works there, though the desktop holds a key, and
+# next track returns with its shortcut of the user's own, which the defaults would not give
+F68_HALF=(plasma '' 16777346,0,0,0)
+f68_half_heal() {
+    f68_desktop_is "${F68_HALF[@]}" fail=clear-second fail=put-back && touch "$out/$1.as-failed"
+    f68_desktop "${F68_HALF[@]}"
+}
+f68_desktop plasma "$F68_OWN_NEXT" 16777346,0,0,0 fail=clear-second fail=put-back
+rm -f "$out/f68-halfback.as-failed"
+cfg=$(f68_config f68-halfback '' '[Desktop Keys]' 'Ask=no')
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-halfback $F68_TO_ROW Return Down Return Return +f68_half_heal Up Return BackSpace BackSpace BackSpace
+log=$out/f68-halfback.log
+ok=1
+[ -e "$out/f68-halfback.as-failed" ] \
+    && precedes "$log" 'Media keys: the saved shortcuts stay in [Desktop Keys], for Give them back' 'Media keys: gave KDE Plasma back its saved shortcuts' \
+    && f68_desktop_is plasma "$F68_OWN_NEXT" 16777346,0,0,0 && f68_nothing_saved "$cfg" \
+    && f68_section "$cfg" | grep -qx 'Ask=no' && ran_clean f68-halfback && ok=0
+result "media keys: after a clear whose put-back fails, Give them back returns the key left cleared (exit $(cat "$out/f68-halfback.code"))" $ok
+f68_show f68-halfback
+
+# The same state found as settings open, the shortcuts saved before the launch: Give them back works at once
+f68_desktop "${F68_HALF[@]}"
+cfg=$(f68_config f68-halfopen '' "${F68_SAVED[@]}")
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-halfopen $F68_TO_ROW Return Return BackSpace BackSpace BackSpace
+ok=1
+grep -qx 'Media keys: gave KDE Plasma back its saved shortcuts' "$out/f68-halfopen.log" \
+    && f68_desktop_is plasma "$F68_OWN_NEXT" 16777346,0,0,0 && f68_nothing_saved "$cfg" \
+    && f68_section "$cfg" | grep -qx 'Ask=no' && ran_clean f68-halfopen && ok=0
+result "media keys: a key left cleared before the launch can be given back while the other is held (exit $(cat "$out/f68-halfopen.code"))" $ok
+f68_show f68-halfopen
+
+# Turn them off again from that state: next track's saved shortcut stays, never written over with the empty value the
+# desktop has for it now
+f68_desktop "${F68_HALF[@]}"
+cfg=$(f68_config f68-halfagain '' "${F68_SAVED[@]}")
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-halfagain $F68_TO_ROW Return Down Return BackSpace BackSpace BackSpace
+section=$(f68_section "$cfg")
+ok=1
+grep -qx "Media keys: turned off Plasma's next- and previous-track shortcuts" "$out/f68-halfagain.log" \
+    && f68_desktop_is plasma '' '' && grep -qx 'Desktop=plasma' <<< "$section" \
+    && grep -qxF "PlasmaNext=$F68_OWN_NEXT" <<< "$section" && grep -qx 'PlasmaPrevious=16777346,0,0,0' <<< "$section" \
+    && ran_clean f68-halfagain && ok=0
+result "media keys: a second Turn them off keeps the shortcut only the saved copy has (exit $(cat "$out/f68-halfagain.code"))" $ok
+f68_show f68-halfagain
+sed 's/^/      /' <<< "$section"
+
+# A second Turn them off that fails and changes nothing: the saved shortcuts stay, as next track is still cleared, and
+# Give them back then returns it
+f68_retry_heal() {
+    f68_desktop_is "${F68_HALF[@]}" fail=clear && f68_section "$cfg" | grep -qxF "PlasmaNext=$F68_OWN_NEXT" \
+        && touch "$out/$1.as-failed"
+    f68_desktop "${F68_HALF[@]}"
+}
+f68_desktop "${F68_HALF[@]}" fail=clear
+rm -f "$out/f68-halfretry.as-failed"
+cfg=$(f68_config f68-halfretry '' "${F68_SAVED[@]}")
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-halfretry $F68_TO_ROW Return Down Return Return +f68_retry_heal Up Return BackSpace BackSpace BackSpace
+log=$out/f68-halfretry.log
+ok=1
+[ -e "$out/f68-halfretry.as-failed" ] \
+    && grep -qxF "Media keys: could not change Plasma's shortcuts (the test file fails clear), so nothing was changed" "$log" \
+    && precedes "$log" 'Media keys: the saved shortcuts stay in [Desktop Keys], for Give them back' 'Media keys: gave KDE Plasma back its saved shortcuts' \
+    && f68_desktop_is plasma "$F68_OWN_NEXT" 16777346,0,0,0 && f68_nothing_saved "$cfg" && ran_clean f68-halfretry && ok=0
+result "media keys: a second Turn them off that fails cleanly keeps the saved shortcuts too (exit $(cat "$out/f68-halfretry.code"))" $ok
+f68_show f68-halfretry
+
+# A shortcut set by hand after a clean Turn them off: Give them back keeps it, and returns next track's saved one
+F68_HAND=318767160,0,0,0   # Meta+Shift+F9
+f68_set_by_hand() { f68_desktop_is plasma '' '' && touch "$out/$1.as-off"; f68_desktop plasma '' "$F68_HAND"; }
+f68_desktop plasma "$F68_OWN_NEXT" 16777346,0,0,0
+rm -f "$out/f68-handset.as-off"
+cfg=$(f68_config f68-handset '' '[Desktop Keys]' 'Ask=no')
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-handset $F68_TO_ROW Return Down Return +f68_set_by_hand Up Return BackSpace BackSpace BackSpace
+ok=1
+[ -e "$out/f68-handset.as-off" ] && grep -qx 'Media keys: gave KDE Plasma back its saved shortcuts' "$out/f68-handset.log" \
+    && f68_desktop_is plasma "$F68_OWN_NEXT" "$F68_HAND" && f68_nothing_saved "$cfg" && ran_clean f68-handset && ok=0
+result "media keys: Give them back keeps a shortcut set by hand after Turn them off (exit $(cat "$out/f68-handset.code"))" $ok
+f68_show f68-handset
+sed 's/^/      /' "$F68_DESKTOP"
+
+# A second Turn them off that fails and changes nothing, on a desktop that then cannot be read either: Give them back
+# still works, as next track is still cleared, and returns it once the desktop answers again
+f68_retryread_heal() {
+    f68_desktop_is "${F68_HALF[@]}" fail=clear fail=read && touch "$out/$1.as-failed"
+    f68_desktop "${F68_HALF[@]}"
+}
+f68_desktop "${F68_HALF[@]}" fail=clear fail=then-read
+rm -f "$out/f68-retryread.as-failed"
+cfg=$(f68_config f68-retryread '' "${F68_SAVED[@]}")
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-retryread $F68_TO_ROW Return Down Return Return +f68_retryread_heal Up Return BackSpace BackSpace BackSpace
+log=$out/f68-retryread.log
+ok=1
+[ -e "$out/f68-retryread.as-failed" ] \
+    && precedes "$log" "Media keys: could not change Plasma's shortcuts (the test file fails clear), so nothing was changed" "Media keys: could not read Plasma's shortcuts (the test file fails read)" \
+    && grep -qx 'Media keys: gave KDE Plasma back its saved shortcuts' "$log" \
+    && f68_desktop_is plasma "$F68_OWN_NEXT" 16777346,0,0,0 && f68_nothing_saved "$cfg" && ran_clean f68-retryread && ok=0
+result "media keys: Give them back stays on when neither a second Turn them off nor the read after it works (exit $(cat "$out/f68-retryread.code"))" $ok
+f68_show f68-retryread
+
+# Give them back that fails and changes nothing, on a desktop that then cannot be read either: the Controls row still
+# reads On, as Plasma holds previous track, and Give them back still works, and returns next track once the desktop answers
+f68_giveread_heal() {
+    f68_desktop_is "${F68_HALF[@]}" fail=write fail=read && cmp -s "$out/$1.before" "$cfg" && touch "$out/$1.as-failed"
+    f68_desktop "${F68_HALF[@]}"
+}
+f68_desktop "${F68_HALF[@]}" fail=write fail=then-read
+rm -f "$out/f68-giveread.as-failed"
+cfg=$(f68_config f68-giveread '' "${F68_SAVED[@]}")
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-giveread $F68_TO_ROW Return Return Return BackSpace +f68_giveread_heal Return Return BackSpace BackSpace BackSpace
+log=$out/f68-giveread.log
+ok=1
+[ -e "$out/f68-giveread.as-failed" ] && [ "$(f68_row_values f68-giveread)" = 'On|On|On' ] \
+    && precedes "$log" "Media keys: could not change Plasma's shortcuts (the test file fails write), so nothing was changed" "Media keys: could not read Plasma's shortcuts (the test file fails read)" \
+    && [ "$(grep -c '^Media keys: gave' "$log")" = 1 ] \
+    && f68_desktop_is plasma "$F68_OWN_NEXT" 16777346,0,0,0 && f68_nothing_saved "$cfg" && ran_clean f68-giveread && ok=0
+result "media keys: the rows stay right when neither Give them back nor the read after it works (exit $(cat "$out/f68-giveread.code"))" $ok
+echo "      the row read: $(f68_row_values f68-giveread)"
+f68_show f68-giveread
+
+# Give them back on a desktop that can no longer be read: nothing is written, as a shortcut set since could not be seen;
+# the failure page says why, and the save stays
+f68_go_silent() { f68_desktop plasma '' '' fail=read; }
+f68_desktop plasma '' ''
+cfg=$(f68_config f68-giveunread '' "${F68_SAVED[@]}")
+STREAMFLEX_TEST_MEDIAKEYS=$F68_DESKTOP CFG=$cfg UNTIL='Settings closed' \
+    run_keys f68-giveunread $F68_TO_ROW Return +f68_go_silent Return Return BackSpace BackSpace BackSpace
+log=$out/f68-giveunread.log
+ok=1
+f68_desktop_is plasma '' '' fail=read && cmp -s "$out/f68-giveunread.before" "$cfg" && [ ! -e "$cfg.bak" ] \
+    && grep -qxF "$F68_GIVE_FAILED" "$log" \
+    && grep -qxF "Settings: the note says Couldn't change Plasma's shortcuts: the test file fails read. Nothing was changed." "$log" \
+    && ! grep -q '^Media keys: gave' "$log" && ran_clean f68-giveunread && ok=0
+result "media keys: Give them back changes nothing on a desktop that cannot be read (exit $(cat "$out/f68-giveunread.code"))" $ok
+f68_show f68-giveunread
+
 # A desktop that cannot be read as settings open: the Controls row shows grayed, reading Unknown, with the
 # read's reason under the preview, and its OK opens nothing
 f68_desktop "${F68_PLASMA[@]}" fail=read

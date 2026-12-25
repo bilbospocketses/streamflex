@@ -1291,6 +1291,14 @@ static bool media_keys_held(const MediaKeysState *state)
     return mediakeys_holds_next(state) || mediakeys_holds_previous(state);
 }
 
+// A function to tell whether the saved shortcuts have one the desktop no longer holds, as after a change that
+// failed halfway: Give them back can still give it
+static bool media_keys_missing(const MediaKeysState *now)
+{
+    MediaKeysState merged;
+    return mediakeys_merge(&config.media_keys_saved, now, &merged);
+}
+
 // A function to read the desktop's media-key shortcuts while settings are open: false, logged, with why, when
 // the read failed or found another desktop than the one settings opened with (none, as when kglobalaccel has
 // left the bus), which the model never takes (settings_set_media_keys())
@@ -1306,14 +1314,18 @@ static bool read_media_keys(MediaKeysState *out, char *why, size_t whycap)
 }
 
 // A function to give the model what the desktop holds now, after a change: a fresh read, or when that
-// fails, `held`, what the change left it holding. The desktop stays the one settings opened with
-static void refresh_media_keys(bool held)
+// fails, `held`, what the change left it holding, and `missing`, whether it may have left a saved shortcut
+// cleared. The desktop stays the one settings opened with
+static void refresh_media_keys(bool held, bool missing)
 {
     MediaKeysState now;
     char why[MEDIA_WHY_MAX];
-    if (read_media_keys(&now, why, sizeof(why)))
+    if (read_media_keys(&now, why, sizeof(why))) {
         held = media_keys_held(&now);
+        missing = media_keys_missing(&now);
+    }
     settings_set_media_keys(model, media_desktop, held);
+    settings_set_media_keys_missing(model, missing);
 }
 
 // A function to write [Desktop Keys] edits into config.ini (write_config()), saying in the log what a save
@@ -1340,10 +1352,12 @@ static bool forget_media_keys(ConfigSaveResult *result)
 
 // A function to turn the desktop's media keys off, saving them first: they are read, saved to [Desktop Keys]
 // (a save that fails changes nothing, and its Couldn't save page's Try again comes back here), then cleared.
-// A clear that fails has put back what it cleared, and the saved values are removed again; when a key could
-// not be put back, the log and the failure page say some may have changed, and the saved values stay, the
-// only way back for a key still cleared. From the prompt at start, settings close once the keys are off; from
-// Controls they stay, showing what the desktop holds.
+// A key a change before this one left cleared keeps the shortcut saved then (mediakeys_merge()): the save never
+// writes an empty value over the only copy of one. A clear that fails has put back what it cleared, and the
+// saved values are removed again, unless they still have such a shortcut; when a key could not be put back, the
+// log and the failure page say some may have changed, and the saved values stay, the only way back for a key
+// still cleared. From the prompt at start, settings close once the keys are off; from Controls they stay,
+// showing what the desktop holds.
 static void media_keys_off(void)
 {
     const char *name = media_short_name(media_desktop);
@@ -1354,8 +1368,10 @@ static void media_keys_off(void)
         settings_show_media_keys_failed(model, why, false);
         return;
     }
+    MediaKeysState keep;
+    bool taken = mediakeys_merge(&config.media_keys_saved, &before, &keep);
     ConfigEdit edits[MEDIAKEYS_EDITS_MAX];
-    int count = mediakeys_save_edits(&before, edits, MEDIAKEYS_EDITS_MAX);
+    int count = mediakeys_save_edits(&keep, edits, MEDIAKEYS_EDITS_MAX);
     if (count < 0) {
         copy_string(why, "a shortcut is not one config.ini can keep", sizeof(why));
         log_error("Media keys: could not change %s's shortcuts (%s), so nothing was changed", name, why);
@@ -1368,7 +1384,7 @@ static void media_keys_off(void)
         save_failed(&result);
         return;
     }
-    config.media_keys_saved = before;
+    config.media_keys_saved = keep;
     log_debug("Media keys: saved %s's shortcuts to [%s]", name, MEDIAKEYS_SECTION);
     if (!mediakeys_clear(media_desktop, &before, &changed, why, sizeof(why))) {
         if (changed) {
@@ -1378,11 +1394,13 @@ static void media_keys_off(void)
         }
         else {
             log_error("Media keys: could not change %s's shortcuts (%s), so nothing was changed", name, why);
-            if (!forget_media_keys(&result))
+            if (taken)
+                log_debug("Media keys: the saved shortcuts stay in [%s], for Give them back", MEDIAKEYS_SECTION);
+            else if (!forget_media_keys(&result))
                 log_error("Media keys: the saved shortcuts stay in [%s]: couldn't save to %s: %s",
                           MEDIAKEYS_SECTION, result.path, result.why);
         }
-        refresh_media_keys(true);
+        refresh_media_keys(true, taken || changed);
         settings_show_media_keys_failed(model, why, changed);
         return;
     }
@@ -1390,21 +1408,29 @@ static void media_keys_off(void)
     if (settings_media_keys_prompt_open(model))
         close_settings();
     else
-        refresh_media_keys(false);
+        refresh_media_keys(false, false);
 }
 
 // A function to give the desktop its media keys back: the shortcuts [Desktop Keys] saved for it, else its
-// defaults, and then the saved ones are removed. A desktop that could not take them has had every key it
-// took put back, and config.ini stays as it was; when a key could not be put back, the log and the failure
-// page say some may have changed. A save that fails says so on the Couldn't save page, whose Try again comes
-// back here
+// defaults, and then the saved ones are removed. The desktop is read first, and a read that fails changes
+// nothing: a key it holds a shortcut for now, one set since, keeps that, never written over with the saved one
+// (mediakeys_merge()). A desktop that could not take them has had every key it took put back, and config.ini
+// stays as it was; when a key could not be put back, the log and the failure page say some may have changed. A
+// save that fails says so on the Couldn't save page, whose Try again comes back here
 static void media_keys_restore(void)
 {
     const char *name = media_short_name(media_desktop);
     bool saved = config.media_keys_saved.desktop == media_desktop;
+    MediaKeysState before;
     bool changed = false;
     char why[MEDIA_WHY_MAX];
-    bool given = saved ? mediakeys_write(&config.media_keys_saved, &changed, why, sizeof(why))
+    if (!read_media_keys(&before, why, sizeof(why))) {
+        settings_show_media_keys_failed(model, why, false);
+        return;
+    }
+    MediaKeysState give;
+    bool taken = mediakeys_merge(&config.media_keys_saved, &before, &give);
+    bool given = saved ? mediakeys_write(&give, &changed, why, sizeof(why))
                        : mediakeys_reset_defaults(media_desktop, &changed, why, sizeof(why));
     if (!given) {
         if (changed)
@@ -1412,7 +1438,9 @@ static void media_keys_restore(void)
                       name, why);
         else
             log_error("Media keys: could not change %s's shortcuts (%s), so nothing was changed", name, why);
-        refresh_media_keys(changed);   // A key that could not be put back may hold its shortcut again
+        // Should the read after it fail: what the desktop held and lacked before, and either when a key could not
+        // be put back
+        refresh_media_keys(changed || media_keys_held(&before), changed || taken);
         settings_show_media_keys_failed(model, why, changed);
         return;
     }
@@ -1420,7 +1448,7 @@ static void media_keys_restore(void)
     bool forgotten = forget_media_keys(&result);
     log_debug("Media keys: gave %s back its %s shortcuts", mediakeys_desktop_name(media_desktop),
               saved ? "saved" : "default");
-    refresh_media_keys(true);
+    refresh_media_keys(true, false);
     if (!forgotten) {
         media_retry = SETTINGS_EVENT_MEDIA_KEYS_RESTORE;
         save_failed(&result);
@@ -3629,8 +3657,10 @@ static void open_media_keys(const MediaKeysState *given)
         return;
     }
     media_desktop = keys.desktop;
-    if (media_desktop != MEDIAKEYS_NONE)
+    if (media_desktop != MEDIAKEYS_NONE) {
         settings_set_media_keys(model, media_desktop, media_keys_held(&keys));
+        settings_set_media_keys_missing(model, media_keys_missing(&keys));
+    }
 }
 #endif
 

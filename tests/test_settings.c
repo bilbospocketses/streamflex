@@ -2953,6 +2953,34 @@ static void test_move_to_menu(void)
     menuedit_free(edit);
 }
 
+// A function to test Move to menu with one menu, which leaves nowhere to move a tile to: the row is grayed with
+// the reason, and opens no empty page; with a second menu it opens
+static void test_move_to_no_other_menu(void)
+{
+    static const char *const names[] = { "Main", "Games" };
+    static const char *const one = "[Main]\nEntry1=Kodi;kodi;kodi\n";
+    static const char *const two = "[Main]\nEntry1=Kodi;kodi;kodi\n\n[Games]\nEntry1=Retro;emulators;:back\n";
+    for (int count = 1; count <= 2; count++) {
+        SettingsState *state = settings_create(names, count);
+        MenuEdit *edit = with_menus(state, count == 1 ? one : two, "Main");
+        SettingsRow rows[SETTINGS_MAX_ROWS];
+        open_tiles(state, "Main");
+        cursor_to(state, "Kodi");
+        settings_command(state, SETTINGS_OK);
+        const SettingsRow *row = row_labeled(state, rows, "Move to menu");
+        CHECK(row->enabled == (count == 2));
+        if (count == 1)
+            CHECK_STR(row->why, "There is no other menu");
+        else
+            CHECK(row->why == NULL);
+        cursor_to(state, "Move to menu");
+        settings_command(state, SETTINGS_OK);
+        CHECK_INT(settings_page(state), count == 1 ? SETTINGS_PAGE_TILE : SETTINGS_PAGE_MOVE_TO);
+        settings_free(state);
+        menuedit_free(edit);
+    }
+}
+
 // A function to open a model over Main and Games with the menus model Task 10a's pages read: Main's three
 // tiles and Games' two. The caller frees the menus model after the model.
 static SettingsState *tiles_model(MenuEdit **menus)
@@ -3348,6 +3376,31 @@ static void test_desktop_keys_page(void)
     CHECK_STR(rows[0].note, "Couldn't change GNOME's shortcuts: gsettings did not answer. Nothing was changed.");
     settings_free(state);
 }
+
+// A function to test the Desktop media keys page after a change that failed halfway: the desktop still holds one
+// key while the saved shortcuts have another it no longer holds, so both rows work, and the row on Controls
+// reads On. Given again without that, Give them back is grayed as before
+static void test_desktop_keys_missing(void)
+{
+    SettingsState *state = open_model();
+    SettingsRow rows[SETTINGS_MAX_ROWS];
+    settings_set_media_keys(state, MEDIAKEYS_PLASMA, true);
+    settings_set_media_keys_missing(state, true);
+    open_page(state, "Controls");
+    CHECK_STR(row_labeled(state, rows, "Desktop media keys")->value, "On");
+    open_page(state, "Desktop media keys");
+    const SettingsRow *row = row_labeled(state, rows, "Give them back to KDE Plasma");
+    CHECK(row->enabled);
+    CHECK(row->why == NULL);
+    CHECK(row_labeled(state, rows, "Turn them off")->enabled);
+    cursor_to(state, "Give them back to KDE Plasma");
+    CHECK_INT(settings_command(state, SETTINGS_OK).kind, SETTINGS_EVENT_MEDIA_KEYS_RESTORE);
+    settings_set_media_keys(state, MEDIAKEYS_PLASMA, true);
+    row = row_labeled(state, rows, "Give them back to KDE Plasma");
+    CHECK(!row->enabled);
+    CHECK_STR(row->why, "KDE Plasma already has them");
+    settings_free(state);
+}
 #endif
 
 // A function to test the Media keys prompt settings open on at start: it replaces the pages open, its note
@@ -3473,6 +3526,7 @@ int main(void)
     test_move_target();
     test_move_tile();
     test_move_to_menu();
+    test_move_to_no_other_menu();
     test_show_tile();
     test_show_tile_past_rows();
     test_icon_page();
@@ -3482,6 +3536,7 @@ int main(void)
     test_media_keys_row();
 #ifndef _WIN32
     test_desktop_keys_page();
+    test_desktop_keys_missing();
 #endif
     test_media_keys_prompt();
     return check_report();

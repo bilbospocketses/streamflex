@@ -512,6 +512,25 @@ int applist_data_dirs(const char *data_home, const char *data_dirs, const char *
     return list.count;
 }
 
+// A function to take the field codes out of a .desktop file's Exec line, in place: StreamFlex gives an app no
+// file or address to put there. At each space, '%', one character that is not '%', then a space or the end,
+// the three characters go and the same place is looked at again, for a code right after it. "%%" anywhere
+// becomes "%", which is stepped past, so "%%U" gives "%U" and never a code; a '%' alone stays. The rest moves
+// down over itself, so memmove(), never strcpy()
+void applist_strip_field_codes(char *exec)
+{
+    char *p = exec;
+    while (*p != '\0') {
+        if (p[0] == ' ' && p[1] == '%' && p[2] != '\0' && p[2] != '%' && (p[3] == ' ' || p[3] == '\0'))
+            memmove(p, p + 3, strlen(p + 3) + 1);
+        else {
+            if (p[0] == '%' && p[1] == '%')
+                memmove(p, p + 1, strlen(p + 1) + 1);
+            p++;
+        }
+    }
+}
+
 // A function to write the command an AppsFolder app is launched by (spec "Installed apps"): explorer.exe
 // opening shell:AppsFolder\<app ID>, which starts desktop and Store apps alike. win32.c's
 // parse_command() ends the program at the command's first space and hands start_process() the rest as

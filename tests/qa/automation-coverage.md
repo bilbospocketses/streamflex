@@ -7,14 +7,14 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 
 | Measure | Count |
 |---|---|
-| Rows | 731 |
-| Row halves | 1224 |
-| Verdicts per release (row x desktop) | 2946 |
+| Rows | 732 |
+| Row halves | 1225 |
+| Verdicts per release (row x desktop) | 2950 |
 | `streamflex-ctest` halves | 9 (45 verdicts) |
 | `streamflex-headless` halves | 335 (1340 verdicts) |
 | `qa-harness` halves | 160 (160 verdicts) |
-| `manual` halves | 720 (1401 verdicts) |
-| **Automated today** | 504 of 1224 halves; 1545 of 2946 verdicts (52 %) |
+| `manual` halves | 721 (1405 verdicts) |
+| **Automated today** | 504 of 1225 halves; 1545 of 2950 verdicts (52 %) |
 
 <!-- summary:end -->
 
@@ -889,6 +889,7 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 9.87 | `[Linux]` | manual | qa-harness item 75, planned |
 | 9.88 | `[Linux]` | manual | qa-harness item 75, planned |
 | 9.89 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.89b | `[Linux]` | manual | qa-harness item 75, planned |
 | 9.90 | `[Linux]` | manual | qa-harness item 75, planned |
 | 9.91 | `[Win]` | manual | qa-harness item 75, planned |
 | 9.92 | `[Linux]` | streamflex-headless | `68-media-keys.sh` run `f68-startup` |
