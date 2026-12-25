@@ -67,7 +67,6 @@ extern TextInfo title_info;
 #define OWN_ICON_ASKED 256      // The size Windows is asked for an app's image (IShellItemImageFactory)
 #define SLOW_KEY_MS 50             // A key that keeps the screen waiting this long is logged
 #define ALPHA_VALUE 180            // A row's value
-#define ALPHA_DIM 110              // Grayed rows, the page path and the key hint
 #define ALPHA_FILL 40              // The highlighted row
 #define ALPHA_OUTLINE 220
 #define ALPHA_DIVIDER 46
