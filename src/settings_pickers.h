@@ -15,6 +15,8 @@
 #include "listpick.h"
 #include "applist.h"
 
+#define ALPHA_DIM 110   // Grayed rows, the page path, the key hint, and the keyboard's Done while it is off
+
 typedef struct {
     SettingsState *model;
     Menu **menus;

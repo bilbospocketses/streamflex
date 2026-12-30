@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=F27 App
+Exec=sh /src/tests/headless/fixtures/f27-app.sh %U --fullscreen "50 %%" %f last

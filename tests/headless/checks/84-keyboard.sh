@@ -2,11 +2,12 @@
 # 3b's pages gain: the command picker's Type... (Startup command, Quit command, a binding's command) and a
 # path row's Type a path... (Mappings file). Typing on its keys with the remote, on a real keyboard with
 # Shift and Caps Lock, and under a German layout with AltGr and a dead key; the keypad's digits and
-# operators; the pad's X, Y and Start; Back asking first after a change; Done off with the reason; a typed
-# path refused at Done, its field still the real keyboard's; the layout kept as KeyboardLayout, and read
-# back from the file; the settings key and a new screen size with the keyboard open, and the settings key
-# with it over the browser; a keyboard that cannot open; and SDL's text input stopped on the window. The
-# Tiles pages' ways in (titles, names, the app list's filter) are check 82's.
+# operators; the pad's X, Y and Start; Back asking first after a change; Done off with the reason, and drawn
+# gray while it is, with the highlight on it or not; a typed path refused at Done, its field still the real
+# keyboard's; the layout kept as KeyboardLayout, and read back from the file; the settings key and a new screen
+# size with the keyboard open, and the settings key with it over the browser; a keyboard that cannot open; and
+# SDL's text input stopped on the window. The Tiles pages' ways in (titles, names, the app list's filter) are
+# check 82's.
 # Not timing-sensitive: every key waits for its frame, xdotool type's keys reach the launcher in order, and every result is read from the log's lines or the saved file, never from a clock
 
 ARROW=$(printf ' \xE2\x80\xBA ')
@@ -164,6 +165,38 @@ grep -qF "Settings: the keyboard says $k84_why" "$log" && grep -qF "Settings: Do
     && grep -q 'Settings: nothing changed' "$log" && cmp -s "$FX/f84-keys.ini" "$cfg" && ran_clean f84-done && ok=0
 result "keyboard: Done is off with the reason for a ';' after a space, and Esc asks before it discards (exit $(cat "$out/f84-done.code"))" $ok
 
+# Done as drawn: gray (ALPHA_DIM, as a grayed row's label) while its text cannot be used, white as soon as it
+# can, and the key's own fill as before, so the highlight on a gray Done still shows. Gray as the keyboard opens
+# empty; white once z is typed, and with the highlight on it; gray once "z ;b" is; gray still while Back asks;
+# white again once the text is back to z. The keys beside it stay white throughout. The keyboard ends 32 px (its
+# margin) from the screen's right and bottom edges, so its last key's place moves only a few pixels with the
+# column's width: K84_DONE lies in Done's text, K84_FACE in its face left of it, and K84_BESIDE holds the
+# cursor's right key, at any width the column can have. Each reading of the text is its brightest pixel.
+K84_DONE=@1755,1000-1825,1016
+K84_FACE=@1735,1008
+K84_BESIDE=@1550,1000-1720,1016=255,255,255
+k84_look() { look "$1" "$2" "$3" 'Settings: the keyboard is drawn at' "$K84_DONE=$4" "$K84_FACE=$5" "$K84_BESIDE"; }
+k84_off() { k84_look "$1" "$2" off 129,135,140 34,44,53; }
+k84_on() { k84_look "$1" "$2" on 255,255,255 34,44,53; }
+k84_lit_on() { k84_look "$1" "$2" lit-on 255,255,255 96,103,110; }
+k84_lit_off() { k84_look "$1" "$2" lit-off 164,168,172 96,103,110; }
+k84_lit_asking() { k84_look "$1" "$2" lit-asking 164,168,172 96,103,110; }
+k84_lit_again() { k84_look "$1" "$2" lit-again 255,255,255 96,103,110; }
+k84_type_spoil() { xdotool type --delay 60 ' ;b'; }
+cfg=$(writable_config f84-keys)
+CFG=$cfg run_keys f84-gray $K84_STARTUP +k84_off +k84_type_z +k84_on Down Down Down Left Left Left +k84_lit_on \
+    +k84_type_spoil +k84_lit_off Escape +k84_lit_asking BackSpace BackSpace BackSpace +k84_lit_again Escape Escape Menu
+ok=1
+log=$out/f84-gray.log
+[ "$(tr '\n' ' ' < "$out/f84-gray.seen")" = 'off yes on yes lit-on yes lit-off yes lit-asking yes lit-again yes ' ] \
+    && in_range "$log" "Settings: the keyboard reads 'z' (cursor 1)" "Settings: the keyboard reads 'z ;b' (cursor 4)" \
+        "Settings: the keyboard's highlight is on Done" \
+    && in_range "$log" "Settings: the keyboard reads 'z ;b' (cursor 4)" "Settings: the keyboard reads 'z' (cursor 1)" \
+        'Settings: the keyboard says Back again to discard' \
+    && grep -q 'Settings: nothing changed' "$log" && cmp -s "$FX/f84-keys.ini" "$cfg" && ran_clean f84-gray && ok=0
+result "keyboard: Done is drawn gray while its text cannot be used, and white once it can (exit $(cat "$out/f84-gray.code"))" $ok
+sed 's/^/      /' "$out/f84-gray.seen"
+
 # The ABC key switches the layout; the keyboard opens in it next time, and KeyboardLayout=ABC is saved
 cfg=$(writable_config f84-keys)
 CFG=$cfg run_keys f84-layout $K84_STARTUP Down Down Down Left Left Return BackSpace Return Right Right Right Return \
@@ -229,10 +262,11 @@ result "keyboard: Type a path... in a path row's browser types the path, which s
 # it, and the keyboard reopens on the same text with the reason, the browser under it. The field is the one
 # the real keyboard typed into, so its Backspace still deletes (one character, the keyboard staying open)
 # and its Enter is still Done, which refuses the shorter path too; Esc then cancels at once (no change since
-# that reopening), and nothing is saved
+# that reopening), and nothing is saved. Reopened on the refused text, Done is drawn gray, and white once the
+# Backspace has changed it
 cfg=$(writable_config f84-paths)
 CFG=$cfg run_keys f84-pathgone Menu Down Down Down Down Down Down Down Down Return Down Return Down Down Return \
-    Right Right Right Return +k84_type_gone Return BackSpace Return Escape Menu
+    Right Right Right Return +k84_type_gone Return +k84_off BackSpace +k84_on Return Escape Menu
 ok=1
 log=$out/f84-pathgone.log
 ! grep -q 'Settings: Done is off: No file is there' "$log" \
@@ -253,6 +287,9 @@ grep -q "Settings: the keyboard reads '/home/tester/k84/gone.tx' (cursor 24)" "$
     && [ "$(grep -c 'Settings: the keyboard was canceled' "$log")" = 1 ] && ran_clean f84-pathgone && ok=0
 result "keyboard: after a typed path is refused, the real keyboard's Backspace still deletes and its Enter is still Done (exit $(cat "$out/f84-pathgone.code"))" $ok
 grep -E "Settings: (opened the keyboard|the keyboard reads|the typed path|the keyboard was canceled)" "$log" | sed 's/^/      /'
+ok=1
+[ "$(tr '\n' ' ' < "$out/f84-pathgone.seen")" = 'off yes on yes ' ] && ran_clean f84-pathgone && ok=0
+result "keyboard: reopened on a refused path, Done is drawn gray until the path changes (exit $(cat "$out/f84-pathgone.code"))" $ok
 
 # The settings key with the keyboard over the folder browser closes the browser too: a save that changed the
 # mappings file asks to restart, and the question is what settings show (its Yes row under the cursor), not

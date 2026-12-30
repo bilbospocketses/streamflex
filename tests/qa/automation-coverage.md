@@ -7,14 +7,14 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 
 | Measure | Count |
 |---|---|
-| Rows | 709 |
-| Row halves | 1202 |
-| Verdicts per release (row x desktop) | 2876 |
+| Rows | 732 |
+| Row halves | 1225 |
+| Verdicts per release (row x desktop) | 2950 |
 | `streamflex-ctest` halves | 9 (45 verdicts) |
-| `streamflex-headless` halves | 334 (1336 verdicts) |
+| `streamflex-headless` halves | 335 (1340 verdicts) |
 | `qa-harness` halves | 160 (160 verdicts) |
-| `manual` halves | 699 (1335 verdicts) |
-| **Automated today** | 503 of 1202 halves; 1541 of 2876 verdicts (53 %) |
+| `manual` halves | 721 (1405 verdicts) |
+| **Automated today** | 504 of 1225 halves; 1545 of 2950 verdicts (52 %) |
 
 <!-- summary:end -->
 
@@ -454,6 +454,7 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 5.72 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.73 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.74 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
+| 5.74b | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.75 | `[Win]` | manual | needs a GPU driving the display, and a real change of display mode |
 | 5.76 | `[Win]` | manual | needs a GPU driving the display, and a second display |
 | 5.77 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
@@ -466,7 +467,9 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 5.84 | `[Win]` | manual | qa-harness item 75, planned |
 | 5.85 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.86 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
+| 5.86b | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.87 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
+| 5.87b | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.88 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
 | 5.89 | `[Win]` | manual | qa-harness item 75, planned |
 | 5.90 | `[Win]` | manual | needs a GPU driving the display; checked by hand on the user's Windows machine |
@@ -871,6 +874,25 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 9.72 | `[All]` | manual | qa-harness item 75, planned |
 | 9.73 | `[Win]` | manual | qa-harness item 75, planned |
 | 9.74 | `[Win]` | manual | qa-harness item 75, planned |
+| 9.75 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.76 | `[KDE]` | manual | qa-harness item 75, planned |
+| 9.77 | `[GNOME]` | manual | qa-harness item 75, planned |
+| 9.78 | `[Win]` | manual | qa-harness item 75, planned |
+| 9.79 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.80 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.81 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.82 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.83 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.84 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.85 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.86 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.87 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.88 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.89 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.89b | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.90 | `[Linux]` | manual | qa-harness item 75, planned |
+| 9.91 | `[Win]` | manual | qa-harness item 75, planned |
+| 9.92 | `[Linux]` | streamflex-headless | `68-media-keys.sh` run `f68-startup` |
 | 10.1 | `[All]` | manual | qa-harness item 75, planned |
 | 10.2 | `[All]` | manual | qa-harness item 75, planned |
 | 10.3 | `[All]` | manual | qa-harness item 75, planned |
@@ -1023,6 +1045,7 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 14.17 | `[Win]` | manual | qa-harness item 75, planned |
 | 14.18 | `[Linux]` | streamflex-headless | `42-features.sh` run `f42-padswap` |
 | 14.18 | `[Win]` | manual | qa-harness item 75, planned |
+| 14.19 | `[All]` | manual | qa-harness item 75, planned |
 | 15.1 | `[Win]` | manual | qa-harness item 75, planned |
 | 15.2 | `[Linux]` | manual | qa-harness item 75, planned |
 | 15.3 | `[Fedora]` | manual | qa-harness item 75, planned |
@@ -1162,7 +1185,7 @@ Which rows of [`smoke-test.md`](smoke-test.md) are already proven without a pers
 | 18.54 | `[All]` | streamflex-ctest | `test_osk.c` `test_back` |
 | 18.55 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-back` |
 | 18.55 | `[Win]` | manual | qa-harness item 75, planned |
-| 18.56 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-done` |
+| 18.56 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-done`, with `84-keyboard.sh` run `f84-gray` |
 | 18.56 | `[Win]` | manual | qa-harness item 75, planned |
 | 18.57 | `[Linux]` | streamflex-headless | `84-keyboard.sh` run `f84-real` |
 | 18.57 | `[Win]` | manual | qa-harness item 75, planned |

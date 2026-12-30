@@ -1,6 +1,7 @@
 # The headless harness runs in Linux; its scripts must keep LF line endings on a Windows checkout
 tests/headless/*.sh text eol=lf
 tests/headless/checks/*.sh text eol=lf
+tests/headless/fixtures/*.sh text eol=lf
 tests/headless/*.py text eol=lf
 tests/headless/Dockerfile text eol=lf
 tests/headless/Dockerfile.fedora text eol=lf

@@ -6,7 +6,10 @@ Usage: python3 pixels.py <file.xwd> x,y=r,g,b [x,y=r,g,b ...]
        python3 pixels.py <file.xwd> same <other.xwd>
 
 The first form prints one line per point, "x,y r,g,b (want r,g,b)", and exits 0 only when every
-point is within 4 of the color it wants in each channel, 1 when any is not. The second finds the
+point is within 4 of the color it wants in each channel, 1 when any is not. A point may be a box,
+x0,y0-x1,y1 (its top left and bottom right corners, both in it): its color is its brightest pixel's,
+which for light text on a darker face is the text's own color wherever its strokes fall. A point or
+a box's corner off the screen is said to be, and counts as not matching. The second finds the
 box spanned by the pixels of exactly the second color (an icon's frame, say), and prints
 "box x0,y0 to x1,y1: N pixels of r,g,b" for the pixels of exactly the first color inside it; it
 exits 0, or 1 when no pixel has the second color. The third compares the two screenshots' pixels
@@ -16,10 +19,12 @@ x0,y0 to x1,y1", or that the sizes differ, exiting 1. All exit 2 when a file is 
 they can read, and "same" also when the two store their pixels differently.
 """
 import collections
+import re
 import struct
 import sys
 
 TOLERANCE = 4
+BOX = re.compile(r"(-?[0-9]+),(-?[0-9]+)-(-?[0-9]+),(-?[0-9]+)")   # Two corners; a minus sign may start any number
 
 
 def channel(value, mask):
@@ -70,6 +75,13 @@ def load(path):
         return f"not an xwd file: its pixels are cut short ({path})"
     return Screenshot(data, start, width, height, bytes_per_line, bits_per_pixel // 8, byte_order,
                       (red_mask, green_mask, blue_mask))
+
+
+def pixel(shot, x, y):
+    """The color of one pixel, as 0-255 channels."""
+    offset = shot.start + y * shot.bytes_per_line + x * shot.size
+    value = int.from_bytes(shot.data[offset:offset + shot.size], "little" if shot.byte_order == 0 else "big")
+    return tuple(channel(value, mask) for mask in shot.masks)
 
 
 def rows(shot):
@@ -152,15 +164,18 @@ def main():
     ok = True
     for arg in sys.argv[2:]:
         point, want = arg.split("=")
-        x, y = (int(n) for n in point.split(","))
+        box = BOX.fullmatch(point)
+        if box:
+            x0, y0, x1, y1 = (int(n) for n in box.groups())
+        else:
+            x0, y0 = (int(n) for n in point.split(","))   # A point; anything else ends in a ValueError
+            x1, y1 = x0, y0
         want = color(want)
-        if not (0 <= x < shot.width and 0 <= y < shot.height):
+        if not (0 <= x0 <= x1 < shot.width and 0 <= y0 <= y1 < shot.height):
             print(f"{point} is outside the {shot.width} x {shot.height} screen")
             ok = False
             continue
-        offset = shot.start + y * shot.bytes_per_line + x * shot.size
-        value = int.from_bytes(shot.data[offset:offset + shot.size], "little" if shot.byte_order == 0 else "big")
-        got = tuple(channel(value, mask) for mask in shot.masks)
+        got = max((pixel(shot, x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)), key=sum)
         print(f"{point} {','.join(map(str, got))} (want {','.join(map(str, want))})")
         ok = ok and all(abs(g - w) <= TOLERANCE for g, w in zip(got, want))
     return 0 if ok else 1

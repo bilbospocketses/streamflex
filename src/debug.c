@@ -61,14 +61,14 @@ static int init_log()
     }
 #endif
 
-    // Open log; a restart's fresh copy goes on with the log the restart wrote to
-    if (log_file == NULL)
-        log_file = fileio_open(log_file_path, config.restarted ? "ab" LOG_EXEC_CLOSES : "wb" LOG_EXEC_CLOSES);
+    // Open log; a restart's fresh copy goes on with the log the restart wrote to. A log that cannot be opened
+    // (a folder this user may not write to) goes to stderr too, and never stops StreamFlex
     if (log_file == NULL) {
-#ifdef __unix__
-        printf("Failed to create log file");
-#endif
-        quit(EXIT_FAILURE);
+        log_file = fileio_open(log_file_path, config.restarted ? "ab" LOG_EXEC_CLOSES : "wb" LOG_EXEC_CLOSES);
+        if (log_file == NULL) {
+            log_file = stderr;
+            fprintf(stderr, "Could not open the log file %s, so the log goes to stderr\n", log_file_path);
+        }
     }
 print_version(log_file);
 fputs("\n", log_file);

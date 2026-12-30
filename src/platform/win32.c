@@ -17,6 +17,7 @@
 #include "../alloc.h"
 #include "../browser.h"
 #include "../derive.h"
+#include "../winplan.h"
 
 static void parse_command(char *cmd, char *file, size_t file_size, char **params);
 static char *path_basename(const char *path);
@@ -39,7 +40,7 @@ static wchar_t self_line[32768];   // Its command line, which CreateProcessW may
 static PROCESS_INFORMATION fresh;  // The fresh copy a restart made, waiting until this one is torn down
 static HWND window_hwnd = NULL;    // The window's native handle: read when the window is made, and again after a
                                    // new renderer (OpenGL's replaces the native window) or a recreation
-static ITaskbarList2 *taskbar = NULL;   // The taskbar's list, made at the first mark and kept for the window's life
+static ITaskbarList2 *taskbar = NULL;   // The taskbar's list, made at the first mark and kept until quit
 static bool com_started = false;        // CoInitializeEx() succeeded here, so taskbar_release() ends COM
 
 
@@ -140,17 +141,13 @@ void hide_cursor(Entry *entry)
     );
 }
 
-// A function to tell the taskbar whether a window covers the screen. A Transparent window is one row
-// short of its display, which keeps it out of independent flip, so Windows does not count it as
-// fullscreen and would draw the taskbar over icons and titles; marked, the taskbar stays behind it.
-// The taskbar's list is made at the first mark, on the main thread with COM started there, and kept
-// for the window's life; the HWND comes from the window itself, since OpenGL may have replaced it.
-// An opaque window is never marked, so a session that never goes Transparent never starts COM. A
-// failure is logged, and the window stays unmarked.
-void taskbar_mark_fullscreen(SDL_Window *window, bool mark)
+// A function to tell the taskbar that a window covers the screen, so it stays behind it while the
+// window is active. Which windows it is told of is window_tells_taskbar()'s to say (winplan.h). The
+// taskbar's list is made at the first mark, on the main thread with COM started there, and kept until
+// quit; the HWND comes from the window itself, since OpenGL may have replaced it. A failure is logged,
+// and the window stays unmarked.
+void taskbar_mark_fullscreen(SDL_Window *window)
 {
-    if (taskbar == NULL && !mark)
-        return;
     HRESULT hr = S_OK;
     if (taskbar == NULL) {
         // S_OK or S_FALSE: started here, to be ended at quit. RPC_E_CHANGED_MODE: SDL started COM in
@@ -173,13 +170,11 @@ void taskbar_mark_fullscreen(SDL_Window *window, bool mark)
         taskbar = made;
     }
     HWND hwnd = hwnd_of(window);   // Task 1.2a's property read
-    hr = hwnd != NULL ? ITaskbarList2_MarkFullscreenWindow(taskbar, hwnd, mark ? TRUE : FALSE) : E_HANDLE;
+    hr = hwnd != NULL ? ITaskbarList2_MarkFullscreenWindow(taskbar, hwnd, TRUE) : E_HANDLE;
     if (FAILED(hr))
         log_error("Video: the taskbar cannot be told whether the window covers the screen (error 0x%08lX)", (unsigned long) hr);
-    else if (mark)
-        log_debug("Video: the taskbar knows the window covers the screen");
     else
-        log_debug("Video: the taskbar knows the window no longer covers the screen");
+        log_debug("Video: the taskbar knows the window covers the screen");
 }
 
 // A function to let go of the taskbar's list at quit, and of COM when it was started for it
@@ -509,8 +504,8 @@ void register_exit_hotkey()
 // goes from the old handle to the new one; a refusal on the new one is kept as at startup. The old
 // handle is the one kept here: the old window may hold the new one now. Nothing happens when the
 // handle is the same; at startup there is no old handle, and register_exit_hotkey() registers on the
-// new one itself. The taskbar mark follows the block below, so it runs for every new handle, startup's
-// included; a handle that is the same keeps the mark it has.
+// new one itself. The taskbar mark follows the block below, so window_tells_taskbar() is asked for every
+// new handle, startup's included; a handle that is the same keeps the mark it has.
 void platform_window_changed(SDL_Window *old_window, SDL_Window *new_window)
 {
     UNUSED(old_window);
@@ -526,8 +521,9 @@ void platform_window_changed(SDL_Window *old_window, SDL_Window *new_window)
         }
         log_debug("Video: the window has a new handle%s", exit_hotkey ? "; the exit hotkey moved to it" : "");
     }
-    // Every new HWND of a Transparent window is marked, at startup too; an opaque one never is
-    taskbar_mark_fullscreen(new_window, (SDL_GetWindowFlags(new_window) & SDL_WINDOW_TRANSPARENT) != 0);
+    // The taskbar's list stands once the taskbar was told of a window
+    if (window_tells_taskbar((SDL_GetWindowFlags(new_window) & SDL_WINDOW_TRANSPARENT) != 0, taskbar != NULL))
+        taskbar_mark_fullscreen(new_window);
 }
 
 // A function to try the exit hotkey Windows refused again, every DERIVE_EXIT_RETRY_MS or `at_once`

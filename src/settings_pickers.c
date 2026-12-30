@@ -1483,7 +1483,9 @@ static void fill_triangle(float x1, float y1, float x2, float y2, float x3, floa
 }
 
 // A function to draw a key's face: its text centered, or, for backspace and the text cursor's keys, a shape
-// (the settings' font has no glyph for U+232B, U+25C0 or U+25B6, and a fallback font would be needed for one)
+// (the settings' font has no glyph for U+232B, U+25C0 or U+25B6, and a fallback font would be needed for one).
+// Done is grayed while the text cannot be used, as a grayed row is: its text dims, and the key's fill and
+// outline stay, so the highlight on it still shows.
 static void draw_key_face(const OskKey *key, const SDL_Rect *box)
 {
     int cx = box->x + box->w / 2;
@@ -1513,10 +1515,11 @@ static void draw_key_face(const OskKey *key, const SDL_Rect *box)
         return;
     }
     const char *face = key_face(key);
+    Uint8 alpha = key->kind == OSK_KEY_DONE && keyboard_why != NULL ? ALPHA_DIM : 255;
     int w = 0;
     int h = 0;
     TTF_GetStringSize(host.font_row, face, 0, &w, &h);
-    host.text(host.font_row, face, box->x + (box->w - (w < box->w ? w : box->w)) / 2, cy - h / 2, box->w, 255, false);
+    host.text(host.font_row, face, box->x + (box->w - (w < box->w ? w : box->w)) / 2, cy - h / 2, box->w, alpha, false);
 }
 
 // A function to measure a row of keys, in key widths

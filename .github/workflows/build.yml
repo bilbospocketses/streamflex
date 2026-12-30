@@ -208,7 +208,7 @@ jobs:
           if [[ "${{matrix.config.name}}" == "Debian" ]]; then
             bash .github/scripts/stall-watch.sh --name "apt update" -- apt update
             bash .github/scripts/stall-watch.sh --name "apt install" -- \
-              apt install -y build-essential file git cmake pkg-config libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev libfontconfig-dev libinih-dev
+              apt install -y build-essential file git cmake pkg-config libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev libfontconfig-dev libinih-dev libdbus-1-dev
           fi
 
       - name: Build
@@ -272,7 +272,7 @@ jobs:
         run: |
           bash .github/scripts/stall-watch.sh --name "apt update" -- apt update
           bash .github/scripts/stall-watch.sh --name "apt install" -- \
-            apt install -y build-essential file git cmake pkg-config libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev libfontconfig-dev libinih-dev
+            apt install -y build-essential file git cmake pkg-config libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev libfontconfig-dev libinih-dev libdbus-1-dev
 
       - name: Build
         run: |
@@ -336,7 +336,7 @@ jobs:
       - name: Install dependencies
         run: |
           bash .ci-scripts/.github/scripts/stall-watch.sh --name "pacman -Syu" -- \
-            pacman -Syu --noconfirm --needed base-devel git cmake sdl3 sdl3_image sdl3_ttf fontconfig libinih
+            pacman -Syu --noconfirm --needed base-devel git cmake sdl3 sdl3_image sdl3_ttf fontconfig libinih dbus
 
       - name: Checkout Git repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -389,7 +389,7 @@ jobs:
         run: |
           bash .github/scripts/stall-watch.sh --name "dnf install" -- \
             dnf install -y --repo=fedora --setopt=install_weak_deps=False \
-            gcc make cmake pkgconf-pkg-config binutils SDL3-devel SDL3_image-devel SDL3_ttf-devel fontconfig-devel inih-devel
+            gcc make cmake pkgconf-pkg-config binutils SDL3-devel SDL3_image-devel SDL3_ttf-devel fontconfig-devel inih-devel dbus-devel
 
       - name: Build
         run: |
@@ -407,6 +407,9 @@ jobs:
           version=$(grep -m1 -oE '^[[:space:]]*VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | awk '{print $2}')
           if [ -z "$version" ]; then echo "::error::No project VERSION found in CMakeLists.txt"; exit 1; fi
           DESTDIR="$PWD/stage" cmake --install build
+          # GNOME reads hicolor through its icon cache, which only a package's install refreshes: until then an icon
+          # unpacked there is not seen. It looks in pixmaps too, which has no cache
+          install -Dm644 stage/usr/share/icons/hicolor/scalable/apps/streamflex.svg stage/usr/share/pixmaps/streamflex.svg
           share=stage/usr/share/streamflex
           readelf -d stage/usr/bin/streamflex | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p' > needed.txt
           if [ ! -s needed.txt ]; then echo "::error::readelf found no NEEDED entries in usr/bin/streamflex"; exit 1; fi
@@ -483,10 +486,11 @@ jobs:
           echo "$out"
           grep -qF "version $version," <<< "$out" || { echo "::error::streamflex --version does not report $version"; exit 1; }
           for want in /usr/share/streamflex/config.ini /usr/share/applications/streamflex.desktop \
-              /usr/share/icons/hicolor/scalable/apps/streamflex.svg /usr/share/licenses/streamflex/LICENSE \
+              /usr/share/icons/hicolor/scalable/apps/streamflex.svg /usr/share/pixmaps/streamflex.svg \
+              /usr/share/licenses/streamflex/LICENSE \
               /usr/share/streamflex/assets/icons/library/icons.ini /usr/share/streamflex/assets/icons/library/brands/NOTICE.md \
               /usr/share/streamflex/assets/icons/library/generic/apps.svg; do
-            [ -f "$want" ] || { echo "::error::$want is not in the tarball"; exit 1; }
+            [ -f "$want" ] && [ -s "$want" ] || { echo "::error::$want is missing or empty in the tarball"; exit 1; }
           done
           info=$(cat /usr/share/streamflex/BUILD-INFO.txt)
           [ "$info" = "$(printf 'commit=%s\nrun=%s' "$COMMIT" "$GITHUB_RUN_ID")" ] || { echo "::error::BUILD-INFO.txt is not this run's: $info"; exit 1; }

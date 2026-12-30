@@ -13,8 +13,8 @@
 #define BG_TRANSPARENT WINPLAN_BACKGROUND_TRANSPARENT
 
 // A plan is checked field by field, as a macro so a failure names the caller's line: its kind, its
-// list (NULL for none), whether it marks the window, and whether it was refused
-#define CHECK_PLAN(plan, kind_, list_, mark_, refused_) do { \
+// list (NULL for none), and whether it was refused
+#define CHECK_PLAN(plan, kind_, list_, refused_) do { \
     WindowPlan plan_ = (plan); \
     const char *list_wanted_ = (list_); \
     CHECK_INT((int) plan_.kind, (int) (kind_)); \
@@ -22,47 +22,45 @@
         CHECK(plan_.render_list == NULL); \
     else \
         CHECK_STR(plan_.render_list, list_wanted_); \
-    CHECK(plan_.mark_fullscreen == (mark_)); \
     CHECK(plan_.refused == (refused_)); \
 } while (0)
 
-// Transparent on Windows: one row short, the transparent list, and the taskbar mark; an empty
-// SDL_RENDER_DRIVER counts as unset
+// Transparent on Windows: one row short, on the transparent list; an empty SDL_RENDER_DRIVER counts as unset
 static void test_transparent_on_windows(void)
 {
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, NULL), WINDOW_TRANSPARENT_SHORT, RENDER_LIST_TRANSPARENT, true, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, ""), WINDOW_TRANSPARENT_SHORT, RENDER_LIST_TRANSPARENT, true, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, NULL), WINDOW_TRANSPARENT_SHORT, RENDER_LIST_TRANSPARENT, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, ""), WINDOW_TRANSPARENT_SHORT, RENDER_LIST_TRANSPARENT, false);
 }
 
-// Every opaque background on Windows: true fullscreen on the Vulkan-first list, never marked
+// Every opaque background on Windows: true fullscreen on the Vulkan-first list
 static void test_opaque_on_windows(void)
 {
-    CHECK_PLAN(window_plan(BG_COLOR, true, NULL), WINDOW_FULLSCREEN, RENDER_LIST_WINDOWS, false, false);
-    CHECK_PLAN(window_plan(BG_IMAGE, true, NULL), WINDOW_FULLSCREEN, RENDER_LIST_WINDOWS, false, false);
-    CHECK_PLAN(window_plan(BG_SLIDESHOW, true, NULL), WINDOW_FULLSCREEN, RENDER_LIST_WINDOWS, false, false);
+    CHECK_PLAN(window_plan(BG_COLOR, true, NULL), WINDOW_FULLSCREEN, RENDER_LIST_WINDOWS, false);
+    CHECK_PLAN(window_plan(BG_IMAGE, true, NULL), WINDOW_FULLSCREEN, RENDER_LIST_WINDOWS, false);
+    CHECK_PLAN(window_plan(BG_SLIDESHOW, true, NULL), WINDOW_FULLSCREEN, RENDER_LIST_WINDOWS, false);
 }
 
 // Every background on Linux, Transparent included (the chroma key stays there): fullscreen on
-// Linux's list, never marked
+// Linux's list
 static void test_linux(void)
 {
-    CHECK_PLAN(window_plan(BG_COLOR, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false, false);
-    CHECK_PLAN(window_plan(BG_IMAGE, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false, false);
-    CHECK_PLAN(window_plan(BG_SLIDESHOW, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false, false);
+    CHECK_PLAN(window_plan(BG_COLOR, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false);
+    CHECK_PLAN(window_plan(BG_IMAGE, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false);
+    CHECK_PLAN(window_plan(BG_SLIDESHOW, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, false, NULL), WINDOW_FULLSCREEN, RENDER_LIST_UNIX, false);
 }
 
-// SDL_RENDER_DRIVER takes the list away and changes nothing else: not the window's kind, not the mark.
+// SDL_RENDER_DRIVER takes the list away and changes nothing else: not the window's kind.
 // Its names match in any case, and a list of them is taken when every one is in the transparent list,
 // as SDL reads the hint
 static void test_override_takes_only_the_list(void)
 {
-    CHECK_PLAN(window_plan(BG_COLOR, true, "opengl"), WINDOW_FULLSCREEN, NULL, false, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, false, "opengl"), WINDOW_FULLSCREEN, NULL, false, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "direct3d11"), WINDOW_TRANSPARENT_SHORT, NULL, true, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "vulkan"), WINDOW_TRANSPARENT_SHORT, NULL, true, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "Vulkan"), WINDOW_TRANSPARENT_SHORT, NULL, true, false);
-    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "vulkan,direct3d11"), WINDOW_TRANSPARENT_SHORT, NULL, true, false);
+    CHECK_PLAN(window_plan(BG_COLOR, true, "opengl"), WINDOW_FULLSCREEN, NULL, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, false, "opengl"), WINDOW_FULLSCREEN, NULL, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "direct3d11"), WINDOW_TRANSPARENT_SHORT, NULL, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "vulkan"), WINDOW_TRANSPARENT_SHORT, NULL, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "Vulkan"), WINDOW_TRANSPARENT_SHORT, NULL, false);
+    CHECK_PLAN(window_plan(BG_TRANSPARENT, true, "vulkan,direct3d11"), WINDOW_TRANSPARENT_SHORT, NULL, false);
 }
 
 // An override outside the transparent list is refused by its names alone, for the opaque window,
@@ -71,19 +69,19 @@ static void test_override_takes_only_the_list(void)
 static void test_override_outside_the_transparent_list(void)
 {
     WindowPlan plan = window_plan(BG_TRANSPARENT, true, "direct3d12");
-    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, false, true);
+    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, true);
     CHECK_STR(plan.reason, "SDL_RENDER_DRIVER=direct3d12 is not in the transparent list");
     plan = window_plan(BG_TRANSPARENT, true, "direct3d");
-    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, false, true);
+    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, true);
     CHECK_STR(plan.reason, "SDL_RENDER_DRIVER=direct3d is not in the transparent list");
     plan = window_plan(BG_TRANSPARENT, true, "opengl");
-    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, false, true);
+    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, true);
     CHECK_STR(plan.reason, "SDL_RENDER_DRIVER=opengl is not in the transparent list");
     plan = window_plan(BG_TRANSPARENT, true, "direct3d1");
-    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, false, true);
+    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, true);
     CHECK_STR(plan.reason, "SDL_RENDER_DRIVER=direct3d1 is not in the transparent list");
     plan = window_plan(BG_TRANSPARENT, true, "vulkan,opengl");
-    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, false, true);
+    CHECK_PLAN(plan, WINDOW_FULLSCREEN, NULL, true);
     CHECK_STR(plan.reason, "SDL_RENDER_DRIVER=vulkan,opengl is not in the transparent list");
 }
 
@@ -140,6 +138,30 @@ static void test_window_must_change(void)
     for (int background = BG_COLOR; background <= BG_TRANSPARENT; background++)
         CHECK(!window_must_change(WINDOW_FULLSCREEN, window_plan(background, false, NULL).kind, false));
     CHECK(window_must_change(WINDOW_FULLSCREEN, window_plan(BG_TRANSPARENT, true, NULL).kind, false));
+}
+
+// A function to test which new windows the taskbar is told of, over a run's windows in order, as
+// platform_window_changed() asks: `told` is whether it was told of one before. Color alone tells it
+// nothing; from the first Transparent window on, it is told of every new one, whatever asked for it: the
+// opaque window that follows Transparent too, which the taskbar used to stay over
+static void test_window_tells_taskbar(void)
+{
+    static const struct { bool transparent, tells; } run[] = {
+        { false, false },   // Started on Color
+        { false, false },   // Its renderer gives it a new handle
+        { true, true },     // Transparent, chosen in settings
+        { true, true },     // A new handle for that one
+        { false, true },    // Back to an opaque one: Mode, Discard, closing settings or a fallback
+        { false, true },    // A new handle for that one
+        { true, true }      // Transparent again
+    };
+    bool told = false;
+    for (size_t i = 0; i < sizeof(run) / sizeof(run[0]); i++) {
+        bool tells = window_tells_taskbar(run[i].transparent, told);
+        CHECK(tells == run[i].tells);
+        told = told || tells;
+    }
+    CHECK(window_tells_taskbar(true, false));   // Started on Transparent
 }
 
 // A function to test the count of failed presents on a Transparent window: the third in a row is a
@@ -207,6 +229,7 @@ int main(void)
     test_renderer_line();
     test_window_short_rect();
     test_window_must_change();
+    test_window_tells_taskbar();
     test_present_failures();
     test_renderer_loss_count();
     test_renderer_losses_spent();

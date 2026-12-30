@@ -45,7 +45,7 @@ static bool all_in_list(const char *list, const char *names)
 
 // A function to work out the window for a background and the renderers that may draw it. Only
 // Transparent on Windows needs a window of its own: per-pixel alpha, one row short of the display so
-// Windows composes it, marked fullscreen for the taskbar, on the two renderers that can draw it.
+// Windows composes it, on the two renderers that can draw it.
 // SDL_RENDER_DRIVER, when set, picks the renderer: it takes the list away and changes nothing else,
 // unless it names one outside the transparent list, which is refused by its names alone (a renderer
 // that is made can still draw no alpha), for the opaque window. It may be a list, as SDL reads it, and
@@ -66,7 +66,6 @@ WindowPlan window_plan(int background, bool windows, const char *render_driver_e
     }
     plan.kind = WINDOW_TRANSPARENT_SHORT;
     plan.render_list = forced ? NULL : RENDER_LIST_TRANSPARENT;
-    plan.mark_fullscreen = true;
     return plan;
 }
 
@@ -82,6 +81,12 @@ bool window_must_change(WindowKind now, WindowKind wanted, bool transparent_fail
     if (wanted == WINDOW_TRANSPARENT_SHORT && transparent_failed)
         wanted = WINDOW_FULLSCREEN;
     return wanted != now;
+}
+
+// A function to tell whether the taskbar hears that a new window covers the screen
+bool window_tells_taskbar(bool transparent, bool told)
+{
+    return transparent || told;
 }
 
 // A function to count failed presents on a Transparent window, and say when they make a lost device
